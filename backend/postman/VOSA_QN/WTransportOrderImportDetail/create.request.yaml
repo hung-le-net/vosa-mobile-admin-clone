@@ -1,0 +1,49 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/w-transport-order-import-detail"
+method: POST
+body:
+  type: json
+  content: "[\r
+
+    \    {\r
+
+    \        \"w_transport_order_id\": 1,\r
+
+    \        \"good_id\": 1,\r
+
+    \        \"good_unit_id\": 2,\r
+
+    \        \"packaging_unit_id\": 2,\r
+
+    \        \"good_quality_id\": 1,\r
+
+    \        \"total_weight\": 100,\r
+
+    \        \"amount\": 12,\r
+
+    \        \"note\": \"notesssee\"\r
+
+    \    },\r
+
+    \    {\r
+
+    \        \"w_transport_order_id\": 1,\r
+
+    \        \"good_id\": 2,\r
+
+    \        \"good_unit_id\": 2,\r
+
+    \        \"packaging_unit_id\": 3,\r
+
+    \        \"good_quality_id\": 2,\r
+
+    \        \"total_weight\": 200,\r
+
+    \        \"amount\": 20,\r
+
+    \        \"note\": \"another note\"\r
+
+    \    }\r
+
+    ]"
+order: 3000

@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/w-transport-order/force/7"
+method: DELETE
+order: 7000

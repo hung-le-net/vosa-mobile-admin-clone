@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/staff"
+method: POST
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"fname\": \"Marques\",\r
+
+    \    \"lname\": \"Mills\",\r
+
+    \    \"gender\": \"female\",\r
+
+    \    \"job_title\": \"Electrical Engineer\",\r
+
+    \    \"phone\": \"1-551-678-1701\",\r
+
+    \    \"address\": \"5829 Kris Curve\\nPort Edythe, HI 42711\",\r
+
+    \    \"birthday\": \"1975-05-26T16:00:00.000000Z\",\r
+
+    \    \"department_id\": 1\r
+
+    }"
+order: 3000

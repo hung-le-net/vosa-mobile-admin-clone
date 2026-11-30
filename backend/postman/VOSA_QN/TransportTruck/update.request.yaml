@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/transport-truck/2"
+method: PUT
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    // \"transport_order_id\":1,\r
+
+    \    \"car_plate\":\"29A-30ww776\",\r
+
+    \    \"driver_name\":\"Đỗ Thế Quyền\",\r
+
+    \    \"note\":\"nullable\"\r
+
+    }"
+order: 4000

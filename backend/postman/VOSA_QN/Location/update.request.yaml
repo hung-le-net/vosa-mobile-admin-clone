@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/location/1"
+method: PUT
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Cảng Đình Vũ\",\r
+
+    \    \"type\": \"port\",\r
+
+    \    \"address\": \"Hải Phòng\",\r
+
+    \    \"lat\":123123.1,\r
+
+    \    \"long\":1232123.1\r
+
+    }"
+order: 4000

@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/auth/handshake"
+method: GET
+headers:
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+  Authorization: HSK {{token.handshake}}
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"save token.login\", function () {\r
+
+      \    var jsonData = pm.response.json();\r
+
+      \    pm.environment.set(\"token.login\", jsonData.data.message.access_token);\r
+
+      });"
+    language: text/javascript
+settings:
+  disabledSystemHeaders: []
+order: 1000

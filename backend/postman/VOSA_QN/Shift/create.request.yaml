@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/shift"
+method: POST
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\":\"Ca sáng\",\r
+
+    \    \"from_time\":\"8:00\",\r
+
+    \    \"to_time\":\"12:00\"\r
+
+    }"
+order: 3000

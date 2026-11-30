@@ -1,0 +1,22 @@
+name: laravel.backend.core.dev.template
+values:
+  - key: vosa.api.base_url
+    value: 'http://127.0.0.1:8000/api'
+  - key: base_url
+    value: 'http://127.0.0.1:8000'
+  - key: lang
+    value: vi
+  - key: token.handshake
+    value: $2y$10$1qVuvRvti4YE6VGh3gFSZO.YtTB630ANx2HGkiNnUMKi9Vq.LFLcy
+  - key: token.login
+    value: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjgwODAvYXBpL2F1dGgvaGFuZHNoYWtlIiwiaWF0IjoxNjg0ODEyMjM2LCJuYmYiOjE2ODQ4MTIyMzYsImp0aSI6Iml3QkZwRVdoTkNWczRJTW0iLCJzdWIiOiIwIiwicHJ2IjoiYzUyNjQ2OWI5MzQ1YTE2MWExZTcxMzBmOGY4ZmQ1MzZjMTUyYjllYyIsInR5cGUiOiJpb3MiLCJjbmlkIjoiZGVtbyIsImNuaWRoIjoiJDJ5JDEwJDlQTmQyNnhHclM3TDVPVHd6aVZlLmVjOGI0NTVtSDVxTXV1SkhUQWNQM3N3d21yOWN0VEVhIiwic2lnbiI6IjNhMWIxYjlkNzEwZWYwYTJmNGEzNjg1NzllYzVhNzgyYWQxOWJkNzgxODM3MzYwMzVjMmMxNDllNGNiMWYxYjgifQ.Rjxjmj2BGux6GdlX-c-BKhcfshqc0rspODQhRGmV2vc
+  - key: token.user
+    value: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjgwODAvYXBpL2F1dGgvbG9naW4iLCJpYXQiOjE2ODQ4MTM5MDEsIm5iZiI6MTY4NDgxMzkwMSwianRpIjoib2hWZjFCenYwNFpERXd0RyIsInN1YiI6IjEiLCJwcnYiOiJjNTI2NDY5YjkzNDVhMTYxYTFlNzEzMGY4ZjhmZDUzNmMxNTJiOWVjIiwidHlwZSI6ImlvcyIsImNuaWQiOiJkZW1vIiwiY25pZGgiOiIkMnkkMTAkL1oxZGxPVmJ3L2dNRnJzQnMwRDhYZVdUbENRTVBLMHdrT0d0bFY4enhKT1MvM2Z6YkFYSkMiLCJzaWduIjoiM2ExYjFiOWQ3MTBlZjBhMmY0YTM2ODU3OWVjNWE3ODJhZDE5YmQ3ODE4MzczNjAzNWMyYzE0OWU0Y2IxZjFiOCJ9.qEnGwk0OgdHy-n6DLzqMXIqTnbPt6MvZs-ek1WCvyRE
+  - key: app.identifier
+    value: default
+  - key: uploaded.image
+    value: ''
+  - key: url
+    value: 'https://bcrypt.online/ admin:xyzdemo'
+  - key: photo.raw
+    value: ''

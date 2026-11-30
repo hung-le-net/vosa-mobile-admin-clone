@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/w-transport-order/1"
+method: PUT
+body:
+  type: json
+  content: "{\r
+
+    \    \"order_code\": \"ORD-7964345\"\r
+
+    }"
+order: 4000

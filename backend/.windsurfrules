@@ -1,0 +1,21 @@
+## 1. Communication
+- Speak to me in Vietnamese (Vietnam)
+
+## 2. Technology Stack
+- Laravel v10
+
+## 3. Commit Convention
+- All commit messages MUST be written in English
+- Prefix each commit message with one of the following:
+  * feat: (new feature)
+  * fix: (bug fix)
+  * style: (formatting, missing semi colons, etc)
+  * perf: (performance improvements)
+  * test: (adding tests)
+  * build: (build system or external dependencies)
+  * chore: (maintenance tasks)
+  * refact: (refactoring code)
+  * revert: (reverting changes)
+  * docs: (documentation changes)
+  * types: (TypeScript type changes)
+  * wip: (work in progress)

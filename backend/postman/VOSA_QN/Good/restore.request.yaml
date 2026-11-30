@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/good/restore/3"
+method: POST
+headers:
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: ""
+order: 6000

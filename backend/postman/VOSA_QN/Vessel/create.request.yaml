@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/vessel"
+method: POST
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\":\"king\",\r
+
+    \    \"tonnage\":12312.3,\r
+
+    \    \"identify_number\":\"kingjame\",\r
+
+    \    \"owner_id\":1\r
+
+    }"
+order: 3000

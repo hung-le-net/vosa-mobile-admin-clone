@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/user/1"
+method: PUT
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"username\":\"king\",\r
+
+    \    \"password\":\"password\",\r
+
+    \    \"email\":\"asfjbasfh@gmail.com\",\r
+
+    \    \"role_id\": 1,\r
+
+    \    \"staff_id\":1\r
+
+    }"
+order: 5000

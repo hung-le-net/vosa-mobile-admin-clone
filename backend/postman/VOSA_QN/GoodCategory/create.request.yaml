@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/good-category"
+method: POST
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"Danh mục 1\"\r
+
+    \    // \"parent_id\":1\r
+
+    \r
+
+    }"
+order: 3000

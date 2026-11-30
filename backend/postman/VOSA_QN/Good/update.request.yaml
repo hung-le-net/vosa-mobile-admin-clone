@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/good/1"
+method: PUT
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\": \"hùng sà lan\",\r
+
+    \    \"category_id\":1,\r
+
+    \    \"unit_id\":1,\r
+
+    \    \"tonnage\":123123.1,\r
+
+    \    \"description\":1,\r
+
+    \    \"image\":\"\"\r
+
+    \r
+
+    }"
+order: 4000

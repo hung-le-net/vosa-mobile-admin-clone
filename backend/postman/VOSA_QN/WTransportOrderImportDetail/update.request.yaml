@@ -1,0 +1,7 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/w-transport-order-import-detail/1"
+method: PUT
+body:
+  type: json
+  content: "{\r\n    \"total_weight\": 444\r\n}"
+order: 6000

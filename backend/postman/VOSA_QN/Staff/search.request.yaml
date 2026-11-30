@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/staff/search"
+method: POST
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"pagination\":{\"page\": 1, \"per_page\": 25},\r
+
+    \    \"withs\": [\"\"],\r
+
+    \    \"only_trashed\": false\r
+
+    }"
+order: 1000

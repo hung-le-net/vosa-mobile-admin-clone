@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/auth/refresh"
+method: POST
+headers:
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+queryParams:
+  - key: Authorization
+    value: ""
+    disabled: true
+settings:
+  followRedirects: true
+order: 4000

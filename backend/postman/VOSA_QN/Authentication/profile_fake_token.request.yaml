@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/auth/profile"
+method: GET
+headers:
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+queryParams:
+  - key: Authorization
+    value: ""
+    disabled: true
+body:
+  type: json
+  content: "{\r
+
+    \    \"identifier\": \"default\"\r
+
+    }"
+settings:
+  followRedirects: true
+order: 3000

@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/w-transport-order"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"order_date\": \"1984-11-02 00:00:00\",\r
+
+    \    \"order_code\": \"ORD-7083\",\r
+
+    \    \"packing_type\": \"0\",\r
+
+    \    \"counting_type\": \"0\",\r
+
+    \    \"truck_adding\": \"1\",\r
+
+    \    \"state\": \"2\",\r
+
+    \    \"good_direction\": \"1\",\r
+
+    \    \"note\": \"notyeeeeeee\"\r
+
+    }"
+order: 3000

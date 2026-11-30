@@ -1,0 +1,45 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/partner/1"
+method: PUT
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"image\":\"\",\r
+
+    \    \"company_name\":\"Cong ty CPww abc\",\r
+
+    \    \"company_id\":\"ma_so_cong_ty\",\r
+
+    \    \"company_phone\":\"05674684867\",\r
+
+    \    \"company_address\":\"hai phong\",\r
+
+    \    \"ceo_fname\":\"Ten Giam doc\",\r
+
+    \    \"ceo_lname\":\"Ho Giam doc\",\r
+
+    \    \"ceo_phone\":\"sdt giam doc\",\r
+
+    \    \"ceo_email\":\"emailgiamdoc@gmail.com\",\r
+
+    \    \"contact_fname\":\"ten lien he\",\r
+
+    \    \"contact_lname\":\"ho lien he\",\r
+
+    \    \"contact_position\":\"ke toan\",\r
+
+    \    \"contact_phone\":\"so dien thoai lien he\",\r
+
+    \    \"contact_email\":\"emaillienhe@gmail.com\",\r
+
+    \    \"type\":\"ship_owner\"\r
+
+    \r
+
+    }"
+order: 4000

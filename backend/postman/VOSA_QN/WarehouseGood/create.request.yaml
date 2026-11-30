@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/warehouse-good"
+method: POST
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"warehouse-id\": 1,\r
+
+    \    \"vessel_voyage_id\":1,\r
+
+    \    \"good_id\": 1,\r
+
+    \    \"packaging_unit_id\": 1,\r
+
+    \    \"partner_id\":1,\r
+
+    \    \"total_weight\":1\r
+
+    }"
+order: 3000

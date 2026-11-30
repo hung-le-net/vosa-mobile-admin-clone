@@ -1,0 +1,32 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/auth/login"
+method: POST
+headers:
+  - key: Accept
+    value: application/json
+  - key: X-IDENTIFIER
+    value: "{{app.identifier}}"
+  - key: Accept
+    value: application/json
+body:
+  type: json
+  content: "{\r
+
+    \    \"username\": \"dev0\",\r
+
+    \    \"password\": \"5f4dcc3b5aa765d61d8327deb882cf99\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"save token.login\", function () {\r
+
+      \    var jsonData = pm.response.json();\r
+
+      \    pm.environment.set(\"token.user\", jsonData.data.message.access_token);\r
+
+      });"
+    language: text/javascript
+settings:
+  followRedirects: true
+order: 2000

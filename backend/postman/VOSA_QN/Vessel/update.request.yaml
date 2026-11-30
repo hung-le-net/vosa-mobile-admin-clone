@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/vessel/2"
+method: PUT
+headers:
+  X-LANG: "{{lang}}"
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\":\"kin123g\",\r
+
+    \    \"identify_number\":\"kingjame\",\r
+
+    \    \"owner_id\":1\r
+
+    }"
+order: 4000

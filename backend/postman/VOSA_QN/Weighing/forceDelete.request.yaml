@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{vosa.api.base_url}}/weighing/force/3"
+method: DELETE
+headers:
+  Accept: application/json
+  X-IDENTIFIER: "{{app.identifier}}"
+body:
+  type: json
+  content: ""
+order: 7000
