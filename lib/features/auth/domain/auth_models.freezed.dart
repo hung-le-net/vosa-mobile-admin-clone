@@ -591,7 +591,7 @@ as int?,
 /// @nodoc
 mixin _$AuthSessionState {
 
- AuthStatus get status; AuthUser? get user; bool get biometricEnabled; bool get biometricAvailable; String? get lastUsername; String? get errorMessage; bool get isLoading;
+ AuthStatus get status; AuthUser? get user; bool get rememberMe; bool get biometricEnabled; bool get biometricAvailable; bool get hasBiometricCredentials; String? get lastUsername; String? get errorMessage; bool get isLoading;
 /// Create a copy of AuthSessionState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -603,20 +603,20 @@ $AuthSessionStateCopyWith<AuthSessionState> get copyWith => _$AuthSessionStateCo
 @override
 bool operator ==(Object other) {
   final _this = this as AuthSessionState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthSessionState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.biometricEnabled, _this.biometricEnabled) || other.biometricEnabled == _this.biometricEnabled)&&(identical(other.biometricAvailable, _this.biometricAvailable) || other.biometricAvailable == _this.biometricAvailable)&&(identical(other.lastUsername, _this.lastUsername) || other.lastUsername == _this.lastUsername)&&(identical(other.errorMessage, _this.errorMessage) || other.errorMessage == _this.errorMessage)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthSessionState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.rememberMe, _this.rememberMe) || other.rememberMe == _this.rememberMe)&&(identical(other.biometricEnabled, _this.biometricEnabled) || other.biometricEnabled == _this.biometricEnabled)&&(identical(other.biometricAvailable, _this.biometricAvailable) || other.biometricAvailable == _this.biometricAvailable)&&(identical(other.hasBiometricCredentials, _this.hasBiometricCredentials) || other.hasBiometricCredentials == _this.hasBiometricCredentials)&&(identical(other.lastUsername, _this.lastUsername) || other.lastUsername == _this.lastUsername)&&(identical(other.errorMessage, _this.errorMessage) || other.errorMessage == _this.errorMessage)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AuthSessionState;
-  return Object.hash(runtimeType,_this.status,_this.user,_this.biometricEnabled,_this.biometricAvailable,_this.lastUsername,_this.errorMessage,_this.isLoading);
+  return Object.hash(runtimeType,_this.status,_this.user,_this.rememberMe,_this.biometricEnabled,_this.biometricAvailable,_this.hasBiometricCredentials,_this.lastUsername,_this.errorMessage,_this.isLoading);
 }
 
 @override
 String toString() {
   final _this = this as AuthSessionState;
-  return 'AuthSessionState(status: ${_this.status}, user: ${_this.user}, biometricEnabled: ${_this.biometricEnabled}, biometricAvailable: ${_this.biometricAvailable}, lastUsername: ${_this.lastUsername}, errorMessage: ${_this.errorMessage}, isLoading: ${_this.isLoading})';
+  return 'AuthSessionState(status: ${_this.status}, user: ${_this.user}, rememberMe: ${_this.rememberMe}, biometricEnabled: ${_this.biometricEnabled}, biometricAvailable: ${_this.biometricAvailable}, hasBiometricCredentials: ${_this.hasBiometricCredentials}, lastUsername: ${_this.lastUsername}, errorMessage: ${_this.errorMessage}, isLoading: ${_this.isLoading})';
 }
 
 
@@ -627,7 +627,7 @@ abstract mixin class $AuthSessionStateCopyWith<$Res>  {
   factory $AuthSessionStateCopyWith(AuthSessionState value, $Res Function(AuthSessionState) _then) = _$AuthSessionStateCopyWithImpl;
 @useResult
 $Res call({
- AuthStatus status, AuthUser? user, bool biometricEnabled, bool biometricAvailable, String? lastUsername, String? errorMessage, bool isLoading
+ AuthStatus status, AuthUser? user, bool rememberMe, bool biometricEnabled, bool biometricAvailable, bool hasBiometricCredentials, String? lastUsername, String? errorMessage, bool isLoading
 });
 
 
@@ -644,12 +644,14 @@ class _$AuthSessionStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthSessionState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? user = freezed,Object? biometricEnabled = null,Object? biometricAvailable = null,Object? lastUsername = freezed,Object? errorMessage = freezed,Object? isLoading = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? user = freezed,Object? rememberMe = null,Object? biometricEnabled = null,Object? biometricAvailable = null,Object? hasBiometricCredentials = null,Object? lastUsername = freezed,Object? errorMessage = freezed,Object? isLoading = null,}) {
   return _then(AuthSessionState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AuthStatus,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as AuthUser?,biometricEnabled: null == biometricEnabled ? _self.biometricEnabled : biometricEnabled // ignore: cast_nullable_to_non_nullable
+as AuthUser?,rememberMe: null == rememberMe ? _self.rememberMe : rememberMe // ignore: cast_nullable_to_non_nullable
+as bool,biometricEnabled: null == biometricEnabled ? _self.biometricEnabled : biometricEnabled // ignore: cast_nullable_to_non_nullable
 as bool,biometricAvailable: null == biometricAvailable ? _self.biometricAvailable : biometricAvailable // ignore: cast_nullable_to_non_nullable
+as bool,hasBiometricCredentials: null == hasBiometricCredentials ? _self.hasBiometricCredentials : hasBiometricCredentials // ignore: cast_nullable_to_non_nullable
 as bool,lastUsername: freezed == lastUsername ? _self.lastUsername : lastUsername // ignore: cast_nullable_to_non_nullable
 as String?,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
 as String?,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
@@ -750,10 +752,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthStatus status,  AuthUser? user,  bool biometricEnabled,  bool biometricAvailable,  String? lastUsername,  String? errorMessage,  bool isLoading)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthStatus status,  AuthUser? user,  bool rememberMe,  bool biometricEnabled,  bool biometricAvailable,  bool hasBiometricCredentials,  String? lastUsername,  String? errorMessage,  bool isLoading)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuthSessionState() when $default != null:
-return $default(_that.status,_that.user,_that.biometricEnabled,_that.biometricAvailable,_that.lastUsername,_that.errorMessage,_that.isLoading);case _:
+return $default(_that.status,_that.user,_that.rememberMe,_that.biometricEnabled,_that.biometricAvailable,_that.hasBiometricCredentials,_that.lastUsername,_that.errorMessage,_that.isLoading);case _:
   return orElse();
 
 }
@@ -771,10 +773,10 @@ return $default(_that.status,_that.user,_that.biometricEnabled,_that.biometricAv
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthStatus status,  AuthUser? user,  bool biometricEnabled,  bool biometricAvailable,  String? lastUsername,  String? errorMessage,  bool isLoading)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthStatus status,  AuthUser? user,  bool rememberMe,  bool biometricEnabled,  bool biometricAvailable,  bool hasBiometricCredentials,  String? lastUsername,  String? errorMessage,  bool isLoading)  $default,) {final _that = this;
 switch (_that) {
 case _AuthSessionState():
-return $default(_that.status,_that.user,_that.biometricEnabled,_that.biometricAvailable,_that.lastUsername,_that.errorMessage,_that.isLoading);case _:
+return $default(_that.status,_that.user,_that.rememberMe,_that.biometricEnabled,_that.biometricAvailable,_that.hasBiometricCredentials,_that.lastUsername,_that.errorMessage,_that.isLoading);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -791,10 +793,10 @@ return $default(_that.status,_that.user,_that.biometricEnabled,_that.biometricAv
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthStatus status,  AuthUser? user,  bool biometricEnabled,  bool biometricAvailable,  String? lastUsername,  String? errorMessage,  bool isLoading)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthStatus status,  AuthUser? user,  bool rememberMe,  bool biometricEnabled,  bool biometricAvailable,  bool hasBiometricCredentials,  String? lastUsername,  String? errorMessage,  bool isLoading)?  $default,) {final _that = this;
 switch (_that) {
 case _AuthSessionState() when $default != null:
-return $default(_that.status,_that.user,_that.biometricEnabled,_that.biometricAvailable,_that.lastUsername,_that.errorMessage,_that.isLoading);case _:
+return $default(_that.status,_that.user,_that.rememberMe,_that.biometricEnabled,_that.biometricAvailable,_that.hasBiometricCredentials,_that.lastUsername,_that.errorMessage,_that.isLoading);case _:
   return null;
 
 }
@@ -806,13 +808,15 @@ return $default(_that.status,_that.user,_that.biometricEnabled,_that.biometricAv
 
 
 class _AuthSessionState implements AuthSessionState {
-  const _AuthSessionState({this.status = AuthStatus.initializing, this.user, this.biometricEnabled = false, this.biometricAvailable = false, this.lastUsername, this.errorMessage, this.isLoading = false});
+  const _AuthSessionState({this.status = AuthStatus.initializing, this.user, this.rememberMe = false, this.biometricEnabled = false, this.biometricAvailable = false, this.hasBiometricCredentials = false, this.lastUsername, this.errorMessage, this.isLoading = false});
   
 
 @override@JsonKey() final  AuthStatus status;
 @override final  AuthUser? user;
+@override@JsonKey() final  bool rememberMe;
 @override@JsonKey() final  bool biometricEnabled;
 @override@JsonKey() final  bool biometricAvailable;
+@override@JsonKey() final  bool hasBiometricCredentials;
 @override final  String? lastUsername;
 @override final  String? errorMessage;
 @override@JsonKey() final  bool isLoading;
@@ -827,18 +831,18 @@ _$AuthSessionStateCopyWith<_AuthSessionState> get copyWith => __$AuthSessionStat
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthSessionState&&(identical(other.status, status) || other.status == status)&&(identical(other.user, user) || other.user == user)&&(identical(other.biometricEnabled, biometricEnabled) || other.biometricEnabled == biometricEnabled)&&(identical(other.biometricAvailable, biometricAvailable) || other.biometricAvailable == biometricAvailable)&&(identical(other.lastUsername, lastUsername) || other.lastUsername == lastUsername)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthSessionState&&(identical(other.status, status) || other.status == status)&&(identical(other.user, user) || other.user == user)&&(identical(other.rememberMe, rememberMe) || other.rememberMe == rememberMe)&&(identical(other.biometricEnabled, biometricEnabled) || other.biometricEnabled == biometricEnabled)&&(identical(other.biometricAvailable, biometricAvailable) || other.biometricAvailable == biometricAvailable)&&(identical(other.hasBiometricCredentials, hasBiometricCredentials) || other.hasBiometricCredentials == hasBiometricCredentials)&&(identical(other.lastUsername, lastUsername) || other.lastUsername == lastUsername)&&(identical(other.errorMessage, errorMessage) || other.errorMessage == errorMessage)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,user,biometricEnabled,biometricAvailable,lastUsername,errorMessage,isLoading);
+    return Object.hash(runtimeType,status,user,rememberMe,biometricEnabled,biometricAvailable,hasBiometricCredentials,lastUsername,errorMessage,isLoading);
 }
 
 @override
 String toString() {
-    return 'AuthSessionState(status: $status, user: $user, biometricEnabled: $biometricEnabled, biometricAvailable: $biometricAvailable, lastUsername: $lastUsername, errorMessage: $errorMessage, isLoading: $isLoading)';
+    return 'AuthSessionState(status: $status, user: $user, rememberMe: $rememberMe, biometricEnabled: $biometricEnabled, biometricAvailable: $biometricAvailable, hasBiometricCredentials: $hasBiometricCredentials, lastUsername: $lastUsername, errorMessage: $errorMessage, isLoading: $isLoading)';
 }
 
 
@@ -849,7 +853,7 @@ abstract mixin class _$AuthSessionStateCopyWith<$Res> implements $AuthSessionSta
   factory _$AuthSessionStateCopyWith(_AuthSessionState value, $Res Function(_AuthSessionState) _then) = __$AuthSessionStateCopyWithImpl;
 @override @useResult
 $Res call({
- AuthStatus status, AuthUser? user, bool biometricEnabled, bool biometricAvailable, String? lastUsername, String? errorMessage, bool isLoading
+ AuthStatus status, AuthUser? user, bool rememberMe, bool biometricEnabled, bool biometricAvailable, bool hasBiometricCredentials, String? lastUsername, String? errorMessage, bool isLoading
 });
 
 
@@ -866,12 +870,14 @@ class __$AuthSessionStateCopyWithImpl<$Res>
 
 /// Create a copy of AuthSessionState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? user = freezed,Object? biometricEnabled = null,Object? biometricAvailable = null,Object? lastUsername = freezed,Object? errorMessage = freezed,Object? isLoading = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? user = freezed,Object? rememberMe = null,Object? biometricEnabled = null,Object? biometricAvailable = null,Object? hasBiometricCredentials = null,Object? lastUsername = freezed,Object? errorMessage = freezed,Object? isLoading = null,}) {
   return _then(_AuthSessionState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as AuthStatus,user: freezed == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as AuthUser?,biometricEnabled: null == biometricEnabled ? _self.biometricEnabled : biometricEnabled // ignore: cast_nullable_to_non_nullable
+as AuthUser?,rememberMe: null == rememberMe ? _self.rememberMe : rememberMe // ignore: cast_nullable_to_non_nullable
+as bool,biometricEnabled: null == biometricEnabled ? _self.biometricEnabled : biometricEnabled // ignore: cast_nullable_to_non_nullable
 as bool,biometricAvailable: null == biometricAvailable ? _self.biometricAvailable : biometricAvailable // ignore: cast_nullable_to_non_nullable
+as bool,hasBiometricCredentials: null == hasBiometricCredentials ? _self.hasBiometricCredentials : hasBiometricCredentials // ignore: cast_nullable_to_non_nullable
 as bool,lastUsername: freezed == lastUsername ? _self.lastUsername : lastUsername // ignore: cast_nullable_to_non_nullable
 as String?,errorMessage: freezed == errorMessage ? _self.errorMessage : errorMessage // ignore: cast_nullable_to_non_nullable
 as String?,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable

@@ -1,51 +1,25 @@
-enum ApiMode {
-  mock,
-  legacy,
-  spec;
-
-  static ApiMode fromString(String value) {
-    return switch (value.toLowerCase().trim()) {
-      'legacy' => ApiMode.legacy,
-      'spec' => ApiMode.spec,
-      _ => ApiMode.mock,
-    };
-  }
-}
-
 /// Compile-time environment configuration supplied via `--dart-define`.
 ///
 /// Supported keys:
-/// - `API_MODE`: `legacy` (default, Laravel Docker/local), `mock` (offline demo), or `spec`
-/// - `BASE_URL`: Override API base URL (e.g. `http://localhost:8000/api` or `http://10.0.2.2:8000/api`)
+/// - `BASE_URL`: Override API base URL (default: `https://backend.vosa.theappnow.net/api`)
 /// - `CHANNEL_HOOK`: Shared web handshake hook matching backend `APP_CHANNEL_HOOKS`
 /// - `CHANNEL_IDENTIFIER`: Optional fixed `X-IDENTIFIER` value (auto-generated UUID when omitted)
 /// - `HANDSHAKE_HASH`: Optional pre-computed raw bcrypt `$2y$...` hash
-/// - `ONESIGNAL_APP_ID`: Optional OneSignal App ID for Android/iOS push notifications
 /// - `CERT_SHA256_PINS`: Optional comma-separated SHA-256 leaf cert pins for HTTPS
 class AppEnv {
   AppEnv._();
-
-  static const String _rawMode = String.fromEnvironment(
-    'API_MODE',
-    defaultValue: 'legacy',
-  );
-
-  static ApiMode get apiMode => ApiMode.fromString(_rawMode);
 
   static const String _rawBaseUrl = String.fromEnvironment(
     'BASE_URL',
     defaultValue: '',
   );
 
+  static const String defaultProductionBaseUrl =
+      'https://backend.vosa.theappnow.net/api';
+
   /// Active default base URL before any user runtime override in `PrefsService`.
-  static String get baseUrl {
-    if (_rawBaseUrl.isNotEmpty) return _rawBaseUrl;
-    return switch (apiMode) {
-      ApiMode.spec => 'https://api.vosa-qn.vn/mobile-admin/v1',
-      ApiMode.legacy => 'https://api.vosa-qn.vn/api',
-      ApiMode.mock => 'https://mock.vosa-qn.vn',
-    };
-  }
+  static String get baseUrl =>
+      _rawBaseUrl.isNotEmpty ? _rawBaseUrl : defaultProductionBaseUrl;
 
   /// Shared web handshake hook value from backend `APP_CHANNEL_HOOKS`, e.g. `web:xyz`.
   static const String channelHook = String.fromEnvironment(
@@ -65,11 +39,6 @@ class AppEnv {
     defaultValue: '',
   );
 
-  static const String oneSignalAppId = String.fromEnvironment(
-    'ONESIGNAL_APP_ID',
-    defaultValue: '',
-  );
-
   /// Comma-separated SHA-256 leaf cert fingerprints (lowercase hex, no colons) for SSL pinning.
   static const String certSha256PinsRaw = String.fromEnvironment(
     'CERT_SHA256_PINS',
@@ -83,8 +52,7 @@ class AppEnv {
       .toList(growable: false);
 
   static const Duration idleTimeout = Duration(minutes: 15);
-  static const int defaultReportDays = 30;
-  static const int maxReportDays = 180;
+  static const int defaultReportDays = 7;
+  static const int maxReportDays = 31;
   static const int defaultPageSize = 20;
 }
-

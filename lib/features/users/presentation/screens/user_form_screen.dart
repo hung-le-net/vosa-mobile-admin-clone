@@ -168,16 +168,19 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
                   .firstOrNull
               : null;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+          return Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                       if (_formError != null) ...[
                         Container(
                           padding: const EdgeInsets.all(12),
@@ -251,6 +254,8 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
                           obscureText: _obscurePassword,
                           decoration: InputDecoration(
                             labelText: strings.passwordInputLabel,
+                            helperText: strings.changePasswordSubtitle,
+                            helperMaxLines: 2,
                             suffixIcon: IconButton(
                               icon: Icon(
                                 _obscurePassword
@@ -269,6 +274,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
                       DropdownButtonFormField<RoleInfo>(
                         key: const ValueKey('user_form_role'),
                         initialValue: _selectedRole,
+                        isExpanded: true,
                         decoration: InputDecoration(
                           labelText: strings.roleInputLabel,
                         ),
@@ -286,15 +292,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
                         validator: (v) =>
                             v == null ? strings.pleaseSelectRole : null,
                       ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => context.push('/roles'),
-                          icon: const Icon(Icons.visibility_outlined, size: 16),
-                          label: Text(strings.viewPermissionMatrixBtn),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 14),
                       TextFormField(
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
@@ -327,31 +325,48 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
                           labelText: strings.addressLabel,
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      FilledButton(
-                        key: const ValueKey('user_form_submit'),
-                        onPressed: _submitting ? null : () => _submit(roles),
-                        child: _submitting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Text(
-                                widget.isEdit
-                                    ? strings.saveChangesBtn
-                                    : strings.createUserBtn,
-                              ),
-                      ),
                     ],
                   ),
                 ),
               ),
             ),
-          );
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              border: Border(
+                top: BorderSide(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
+                ),
+              ),
+            ),
+            child: FilledButton(
+              key: const ValueKey('user_form_submit'),
+              onPressed: _submitting ? null : () => _submit(roles),
+              child: _submitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(
+                      widget.isEdit
+                          ? strings.saveChangesBtn
+                          : strings.createUserBtn,
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
         },
       ),
     );

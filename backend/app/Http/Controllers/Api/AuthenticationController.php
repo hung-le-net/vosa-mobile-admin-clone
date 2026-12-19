@@ -214,6 +214,12 @@ class AuthenticationController extends ApiController
             throw new AuthorizationIsInvalid(ErrorCodes::ERR_INVALID_CREDENTIALS);
         }
 
+        $user = auth()->user();
+        if ($user && isset($user->enable) && !$user->enable) {
+            auth()->logout();
+            throw new AuthorizationIsInvalid(ErrorCodes::ERR_NO_PERMISSION);
+        }
+
         return $this->createNewToken($token);
     }
 
@@ -277,8 +283,8 @@ class AuthenticationController extends ApiController
             // Cố gắng lấy user từ token hiện tại
             $user = auth()->user();
 
-            // NẾU TOKEN KHÔNG HỢP LỆ (BỊ NULL), TRẢ VỀ LỖI 401 NGAY LẬP TỨC
-            if (!$user) {
+            // NẾU TOKEN KHÔNG HỢP LỆ (BỊ NULL) HOẶC TÀI KHOẢN ĐÃ BỊ KHÓA, TRẢ VỀ LỖI 401 NGAY LẬP TỨC
+            if (!$user || (isset($user->enable) && !$user->enable)) {
                 return response()->json(['error' => 'Unauthorized'], 401);
             }
 

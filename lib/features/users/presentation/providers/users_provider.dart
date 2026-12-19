@@ -112,9 +112,11 @@ class UsersListNotifier extends Notifier<UsersListState> {
   }
 
   Future<ManagedUser> toggleStatus(ManagedUser user) async {
-    final updated = await ref
-        .read(usersDataSourceProvider)
-        .setUserStatus(user.id, !user.isActive);
+    final updated = await ref.read(usersDataSourceProvider).setUserStatus(
+          user.id,
+          !user.isActive,
+          currentUser: user,
+        );
     state = state.copyWith(
       items: state.items
           .map((e) => e.id == updated.id ? updated : e)

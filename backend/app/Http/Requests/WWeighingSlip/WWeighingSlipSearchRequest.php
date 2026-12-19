@@ -52,7 +52,8 @@ class WWeighingSlipSearchRequest extends DefaultSearchRequest
         'packagingUnit',
         'vessel_id',
         'undergroundWarehouse',
-        'vessel_voyage_num'
+        'vessel_voyage_num',
+        'keyword'
     ];
 
     /**

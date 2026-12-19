@@ -37,7 +37,7 @@ class ResetPasswordRequest extends BaseRequest
         return [
             'email' => ['required', 'email', 'exists:users,email'],
             'otp' => ['required', 'string'],
-            'password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8'],
         ];
     }
 }

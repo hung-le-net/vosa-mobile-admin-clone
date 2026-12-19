@@ -54,8 +54,10 @@ abstract class AuthSessionState with _$AuthSessionState {
   const factory AuthSessionState({
     @Default(AuthStatus.initializing) AuthStatus status,
     AuthUser? user,
+    @Default(false) bool rememberMe,
     @Default(false) bool biometricEnabled,
     @Default(false) bool biometricAvailable,
+    @Default(false) bool hasBiometricCredentials,
     String? lastUsername,
     String? errorMessage,
     @Default(false) bool isLoading,

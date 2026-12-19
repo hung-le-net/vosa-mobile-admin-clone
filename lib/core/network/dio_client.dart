@@ -14,41 +14,36 @@ import '../storage/prefs_service.dart';
 import '../storage/secure_storage_service.dart';
 import 'api_envelope.dart';
 
-/// Enforces SPEC Gateway Read-Only Policy client-side in `spec` mode:
-/// Any non-GET request to `/dashboard/*` or `/reports/*` is rejected immediately with 403.
+/// Enforces Read-Only Policy client-side for `/dashboard/*` and `/reports/*`.
 class ReadOnlyGuardInterceptor extends Interceptor {
-  ReadOnlyGuardInterceptor({required this.apiMode});
-
-  final ApiMode apiMode;
+  const ReadOnlyGuardInterceptor();
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (apiMode == ApiMode.spec) {
-      final path = options.path.toLowerCase();
-      final isProtectedPrefix =
-          path.startsWith('/dashboard') ||
-          path.startsWith('dashboard') ||
-          path.startsWith('/reports') ||
-          path.startsWith('reports');
-      if (isProtectedPrefix && options.method.toUpperCase() != 'GET') {
-        handler.reject(
-          DioException(
+    final path = options.path.toLowerCase();
+    final isProtectedPrefix =
+        path.startsWith('/dashboard') ||
+        path.startsWith('dashboard') ||
+        path.startsWith('/reports') ||
+        path.startsWith('reports');
+    if (isProtectedPrefix && options.method.toUpperCase() != 'GET') {
+      handler.reject(
+        DioException(
+          requestOptions: options,
+          response: Response(
             requestOptions: options,
-            response: Response(
-              requestOptions: options,
-              statusCode: 403,
-              data: {
-                'success': false,
-                'code': 'FORBIDDEN',
-                'message':
-                    'Phân hệ Giám sát & Báo cáo chỉ cho phép đọc (Read-Only).',
-              },
-            ),
-            type: DioExceptionType.badResponse,
+            statusCode: 403,
+            data: {
+              'success': false,
+              'code': 'FORBIDDEN',
+              'message':
+                  'Phân hệ Giám sát & Báo cáo chỉ cho phép đọc (Read-Only).',
+            },
           ),
-        );
-        return;
-      }
+          type: DioExceptionType.badResponse,
+        ),
+      );
+      return;
     }
     handler.next(options);
   }
@@ -63,7 +58,6 @@ class HandshakeAndAuthInterceptor extends Interceptor {
   HandshakeAndAuthInterceptor({
     required this._storage,
     required this._dio,
-    required this._apiMode,
     this._readCustomBaseUrl,
     this._onRefreshToken,
     this._onForceLogout,
@@ -71,7 +65,6 @@ class HandshakeAndAuthInterceptor extends Interceptor {
 
   final SecureStorageService _storage;
   final Dio _dio;
-  final ApiMode _apiMode;
   final Future<String?> Function()? _readCustomBaseUrl;
   RefreshTokenCallback? _onRefreshToken;
   ForceLogoutCallback? _onForceLogout;
@@ -102,8 +95,7 @@ class HandshakeAndAuthInterceptor extends Interceptor {
 
     options.headers.putIfAbsent('Accept', () => 'application/json');
 
-    if (_apiMode == ApiMode.legacy &&
-        !options.headers.containsKey('X-IDENTIFIER')) {
+    if (!options.headers.containsKey('X-IDENTIFIER')) {
       final identifier = await _storage.getOrCreateDeviceIdentifier();
       options.headers['X-IDENTIFIER'] = identifier;
     }
@@ -208,7 +200,22 @@ ApiException mapDioError(Object error) {
         final inner = data['data'] as Map;
         if (inner['message'] is String) {
           serverMsg = inner['message'] as String;
-        } else if (inner['errors'] is List && (inner['errors'] as List).isNotEmpty) {
+        } else if (inner['errors'] is Map) {
+          final errMap = inner['errors'] as Map;
+          final fields = errMap['fields'];
+          if (fields is Map) {
+            for (final value in fields.values) {
+              if (value is List && value.isNotEmpty) {
+                serverMsg = value.first.toString();
+                break;
+              }
+            }
+          }
+          if (serverMsg.isEmpty && errMap['message'] is String) {
+            serverMsg = errMap['message'] as String;
+          }
+        } else if (inner['errors'] is List &&
+            (inner['errors'] as List).isNotEmpty) {
           final firstErr = (inner['errors'] as List).first;
           if (firstErr is Map && firstErr['message'] is String) {
             serverMsg = firstErr['message'] as String;
@@ -228,6 +235,10 @@ ApiException mapDioError(Object error) {
           }
         });
       }
+    }
+
+    if ((status ?? 0) >= 500 && _looksLikeDebugTrace(serverMsg)) {
+      serverMsg = '';
     }
 
     return switch (status) {
@@ -289,6 +300,14 @@ ApiException mapDioError(Object error) {
   );
 }
 
+bool _looksLikeDebugTrace(String msg) {
+  final m = msg.trimLeft();
+  return m.startsWith('update:') ||
+      m.startsWith('SQLSTATE') ||
+      m.startsWith('Call to ') ||
+      m.startsWith('Undefined ');
+}
+
 void configureSslPinning(Dio dio, List<String> sha256Pins) {
   if (kIsWeb || sha256Pins.isEmpty) return;
   dio.httpClientAdapter = IOHttpClientAdapter(
@@ -346,12 +365,11 @@ final dioBundleProvider = Provider<DioBundle>((ref) {
   final authInterceptor = HandshakeAndAuthInterceptor(
     storage: storage,
     dio: dio,
-    apiMode: AppEnv.apiMode,
     readCustomBaseUrl: prefs.readCustomBaseUrl,
   );
 
   dio.interceptors.addAll([
-    ReadOnlyGuardInterceptor(apiMode: AppEnv.apiMode),
+    const ReadOnlyGuardInterceptor(),
     authInterceptor,
   ]);
 

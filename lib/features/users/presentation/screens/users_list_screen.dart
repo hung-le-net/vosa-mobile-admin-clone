@@ -8,6 +8,8 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/badges.dart';
+import '../../../../core/widgets/in_app_notification_bell.dart';
+import '../../../../core/widgets/orientation_toggle_button.dart';
 import '../../../../core/widgets/skeleton_loaders.dart';
 import '../../../../core/widgets/status_views.dart';
 import '../../../roles/data/roles_datasource.dart';
@@ -65,14 +67,10 @@ class _UsersListScreenState extends ConsumerState<UsersListScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const OrientationToggleButton(),
         title: Text(strings.usersTitle),
-        actions: [
-          TextButton.icon(
-            onPressed: () => context.push('/roles'),
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            icon: const Icon(Icons.admin_panel_settings_outlined, size: 19),
-            label: Text(strings.permissionMatrixBtn),
-          ),
+        actions: const [
+          InAppNotificationBell(),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -88,167 +86,186 @@ class _UsersListScreenState extends ConsumerState<UsersListScreen> {
         icon: const Icon(Icons.person_add_alt_1),
         label: Text(strings.createUserBtn),
       ),
-      body: Column(
-        children: [
-          Container(
-            color: Theme.of(context).cardColor,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: Column(
-              children: [
-                TextField(
-                  controller: _searchCtrl,
-                  onChanged: _onSearchChanged,
-                  decoration: InputDecoration(
-                    hintText: strings.searchUsersHint,
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                    suffixIcon: _searchCtrl.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              _onSearchChanged('');
-                              setState(() {});
-                            },
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      FilterChip(
-                        label: Text(strings.allRolesChip),
-                        selected: state.filter.roleCode == null &&
-                            state.filter.roleId == null,
-                        onSelected: (_) => ref
-                            .read(usersListProvider.notifier)
-                            .updateFilter(
-                              state.filter.copyWith(
-                                roleId: null,
-                                roleCode: null,
-                              ),
-                            ),
-                      ),
-                      const SizedBox(width: 8),
-                      ...rolesAsync.maybeWhen(
-                        data: (roles) => roles.map(
-                          (role) => Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: FilterChip(
-                              label: Text(
-                                strings.roleLabel(role.code, role.name),
-                              ),
-                              selected: state.filter.roleCode == role.code ||
-                                  state.filter.roleId == role.id,
-                              onSelected: (selected) {
-                                ref
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(usersListProvider.notifier).refresh(),
+        child: CustomScrollView(
+          controller: _scrollCtrl,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  Container(
+                    color: Theme.of(context).cardColor,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: Column(
+                      children: [
+                        TextField(
+                          controller: _searchCtrl,
+                          onChanged: _onSearchChanged,
+                          decoration: InputDecoration(
+                            hintText: strings.searchUsersHint,
+                            prefixIcon: const Icon(Icons.search),
+                            isDense: true,
+                            suffixIcon: _searchCtrl.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      _onSearchChanged('');
+                                      setState(() {});
+                                    },
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              FilterChip(
+                                label: Text(strings.allRolesChip),
+                                selected: state.filter.roleCode == null &&
+                                    state.filter.roleId == null,
+                                onSelected: (_) => ref
                                     .read(usersListProvider.notifier)
                                     .updateFilter(
                                       state.filter.copyWith(
-                                        roleId: selected ? role.id : null,
-                                        roleCode: selected ? role.code : null,
+                                        roleId: null,
+                                        roleCode: null,
                                       ),
-                                    );
-                              },
-                            ),
+                                    ),
+                              ),
+                              const SizedBox(width: 8),
+                              ...rolesAsync.maybeWhen(
+                                data: (roles) => roles.map(
+                                  (role) => Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: FilterChip(
+                                      label: Text(
+                                        strings.roleLabel(role.code, role.name),
+                                      ),
+                                      selected:
+                                          state.filter.roleCode == role.code ||
+                                              state.filter.roleId == role.id,
+                                      onSelected: (selected) {
+                                        ref
+                                            .read(usersListProvider.notifier)
+                                            .updateFilter(
+                                              state.filter.copyWith(
+                                                roleId:
+                                                    selected ? role.id : null,
+                                                roleCode:
+                                                    selected ? role.code : null,
+                                              ),
+                                            );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                orElse: () => const <Widget>[],
+                              ),
+                              FilterChip(
+                                label: Text(strings.activeStatus),
+                                selected: state.filter.isActive == true,
+                                onSelected: (sel) => ref
+                                    .read(usersListProvider.notifier)
+                                    .updateFilter(
+                                      state.filter.copyWith(
+                                        isActive: sel ? true : null,
+                                      ),
+                                    ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilterChip(
+                                label: Text(strings.lockedStatus),
+                                selected: state.filter.isActive == false,
+                                onSelected: (sel) => ref
+                                    .read(usersListProvider.notifier)
+                                    .updateFilter(
+                                      state.filter.copyWith(
+                                        isActive: sel ? false : null,
+                                      ),
+                                    ),
+                              ),
+                            ],
                           ),
                         ),
-                        orElse: () => const <Widget>[],
-                      ),
-                      FilterChip(
-                        label: Text(strings.activeStatus),
-                        selected: state.filter.isActive == true,
-                        onSelected: (sel) => ref
-                            .read(usersListProvider.notifier)
-                            .updateFilter(
-                              state.filter.copyWith(
-                                isActive: sel ? true : null,
-                              ),
-                            ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        label: Text(strings.lockedStatus),
-                        selected: state.filter.isActive == false,
-                        onSelected: (sel) => ref
-                            .read(usersListProvider.notifier)
-                            .updateFilter(
-                              state.filter.copyWith(
-                                isActive: sel ? false : null,
-                              ),
-                            ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const Divider(height: 1),
+                ],
+              ),
             ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: _buildBody(state, strings),
-          ),
-        ],
+            ..._buildBodySlivers(state, strings),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildBody(UsersListState state, AppStrings strings) {
+  List<Widget> _buildBodySlivers(UsersListState state, AppStrings strings) {
     if (state.isLoading && state.items.isEmpty) {
-      return const SkeletonCardList(itemCount: 6);
+      return const [
+        SliverFillRemaining(
+          hasScrollBody: true,
+          child: SkeletonCardList(itemCount: 6),
+        ),
+      ];
     }
     if (state.error != null && state.items.isEmpty) {
-      return ErrorRetryView(
-        message: state.error!,
-        onRetry: () => ref.read(usersListProvider.notifier).refresh(),
-      );
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: ErrorRetryView(
+            message: state.error!,
+            onRetry: () => ref.read(usersListProvider.notifier).refresh(),
+          ),
+        ),
+      ];
     }
     if (state.items.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: () => ref.read(usersListProvider.notifier).refresh(),
-        child: ListView(
-          children: [
-            const SizedBox(height: 80),
-            EmptyStateView(
-              title: strings.emptyUsersTitle,
-              subtitle: strings.emptyUsersSubtitle,
-              icon: Icons.people_outline,
-            ),
-          ],
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: EmptyStateView(
+            title: strings.emptyUsersTitle,
+            subtitle: strings.emptyUsersSubtitle,
+            icon: Icons.people_outline,
+          ),
         ),
-      );
+      ];
     }
 
-    return RefreshIndicator(
-      onRefresh: () => ref.read(usersListProvider.notifier).refresh(),
-      child: ListView.separated(
-        controller: _scrollCtrl,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 88),
-        itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, index) {
-          if (index >= state.items.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+        sliver: SliverList.separated(
+          itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            if (index >= state.items.length) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              );
+            }
+            final user = state.items[index];
+            return _UserCard(
+              user: user,
+              onTap: () async {
+                final changed = await context.push<bool>('/users/${user.id}');
+                if (changed == true) {
+                  ref.read(usersListProvider.notifier).refresh();
+                }
+              },
             );
-          }
-          final user = state.items[index];
-          return _UserCard(
-            user: user,
-            onTap: () async {
-              final changed = await context.push<bool>('/users/${user.id}');
-              if (changed == true) {
-                ref.read(usersListProvider.notifier).refresh();
-              }
-            },
-          );
-        },
+          },
+        ),
       ),
-    );
+    ];
   }
 }
 

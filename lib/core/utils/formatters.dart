@@ -5,6 +5,9 @@ class VosaFormatters {
 
   static final NumberFormat _weightFormat = NumberFormat('#,##0.###', 'vi_VN');
   static final NumberFormat _intFormat = NumberFormat('#,##0', 'vi_VN');
+  static final NumberFormat _percentFormat = NumberFormat('#,##0.0', 'vi_VN');
+  static final NumberFormat _compactDecimalFormat =
+      NumberFormat('#,##0.#', 'vi_VN');
   static final DateFormat _displayDateTime = DateFormat('dd/MM/yyyy HH:mm');
   static final DateFormat _displayDate = DateFormat('dd/MM/yyyy');
   static final DateFormat _apiMinuteDateTime = DateFormat('yyyy-MM-dd HH:mm');
@@ -24,7 +27,21 @@ class VosaFormatters {
 
   static String formatInt(num? value) => _intFormat.format(value ?? 0);
 
-  static String formatPercent(num value) => '${value.toStringAsFixed(1)}%';
+  static String formatPercent(num value, {int decimals = 1}) => decimals == 0
+      ? '${_intFormat.format(value.round())}%'
+      : '${_percentFormat.format(value)}%';
+
+  static String formatCompactTonsAxis(double tons) {
+    if (tons == 0) return '0';
+    if (tons >= 1000) {
+      final k = tons / 1000.0;
+      return k % 1 == 0
+          ? '${_intFormat.format(k.toInt())}k'
+          : '${_compactDecimalFormat.format(k)}k';
+    }
+    if (tons >= 10 || tons % 1 == 0) return _intFormat.format(tons.round());
+    return _compactDecimalFormat.format(tons);
+  }
 
   static String formatDateTime(DateTime? dt) =>
       dt == null ? '—' : _displayDateTime.format(dt.toLocal());

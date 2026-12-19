@@ -37,7 +37,7 @@ class UserCreateRequest extends BaseRequest
                 'max:255',
                 Rule::unique('users', 'username')->ignore($this->route('id')),
             ],
-            'password' => 'required|string|max:255',
+            'password' => 'required|string|min:8|max:255',
             'email' => 'string|email|max:255',
             'role_id' => 'nullable|integer|exists:roles,id',
             'staff_id' => 'nullable|integer|exists:staffs,id',

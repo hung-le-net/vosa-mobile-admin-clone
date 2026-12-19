@@ -31,6 +31,7 @@ enum AlertSeverity {
 
 enum AlertType {
   overload('Vượt tải'),
+  planStatus('Trạng thái kế hoạch'),
   negativeStock('Tồn kho âm');
 
   const AlertType(this.label);
@@ -119,5 +120,21 @@ class DashboardData {
   final List<ActivePlan> activePlans;
   final List<OperationalAlert> alerts;
   final List<DashboardVolumePoint> volumeSeries;
+}
+
+class PlanStatusRecord {
+  const PlanStatusRecord({
+    required this.id,
+    required this.orderCode,
+    required this.state,
+    this.warehouseName = '—',
+    this.updatedAt,
+  });
+
+  final int id;
+  final String orderCode;
+  final int state;
+  final String warehouseName;
+  final DateTime? updatedAt;
 }
 

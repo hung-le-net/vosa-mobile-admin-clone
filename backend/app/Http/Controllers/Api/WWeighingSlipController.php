@@ -85,6 +85,14 @@ class WWeighingSlipController extends ApiController
         return [];
     }
 
+    protected function getSearchSummary(array $payload, bool $onlyTrashed = false): ?array
+    {
+        return $this->wWeighingSlipService->summarizeSearch(
+            $payload,
+            onlyTrashed: $onlyTrashed,
+        );
+    }
+
     /**
      * @param Request $request
      * @param string $actionName

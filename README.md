@@ -1,6 +1,6 @@
-# VOSA Mobile Admin — Monorepo (Flutter App + Laravel Backend + Docker)
+# VOSA Mobile Admin — Monorepo (Flutter App + Laravel Dev Backend + Docker)
 
-Ứng dụng quản trị kho cảng **VOSA Admin** (Flutter) đi kèm sẵn **Backend Laravel API**, **MySQL 8.0** và **Redis 7.4** được đóng gói bằng Docker Compose để bất kỳ ai clone repository về đều có thể dựng môi trường và chạy thử ngay trên **Windows / macOS / Linux**, **Android**, và **iPhone (iOS)**.
+Ứng dụng quản trị kho cảng **VOSA Admin** (Flutter) kết nối mặc định tới **backend production** tại `https://backend.vosa.theappnow.net/api`. Repository đồng thời chứa một bản **Laravel backend dùng riêng cho phát triển/kiểm thử local**, cùng **MySQL 8.0** và **Redis 7.4** chạy bằng Docker Compose. Backend trong thư mục `backend/` không phải backend production; chạy Docker chỉ tạo môi trường dev độc lập, không cập nhật dữ liệu production.
 
 ---
 
@@ -16,14 +16,22 @@ Mọi phiên bản công cụ và thư viện dưới đây đã được chốt
 | **Gradle / AGP / Kotlin** | `9.3.1` / `9.1.0` / `2.4.0` | Cấu hình trong `android/` |
 | **Android SDK / NDK** | `compileSdk 36` · `targetSdk 36` · `minSdk 29` · `NDK 28.2.13676358` | `android/app/build.gradle.kts` |
 | **iOS Target** | `15.0` | `ios/Runner.xcodeproj` |
-| **Backend Laravel / PHP** | `laravel/framework 10.50.0` · `php:8.3.14-fpm-bookworm` · `composer:2.8.4` | Chạy bên trong Docker |
-| **Database & Cache** | `mysql:8.0.40` (cổng `3307`) · `redis:7.4.1-alpine` (cổng `6380`) | Auto-migrate & auto-seed |
-| **Web Proxy** | `nginx:1.27.3-alpine` (cổng `8000`) | Phục vụ `/api/*` |
+| **Backend Laravel Dev / PHP** | `laravel/framework 10.50.0` · `php:8.3.14-fpm-bookworm` · `composer:2.8.4` | Môi trường local trong Docker |
+| **Database & Cache Dev** | `mysql:8.0.40` (cổng `3307`) · `redis:7.4.1-alpine` (cổng `6380`) | Auto-migrate & auto-seed local |
+| **Web Proxy Dev** | `nginx:1.27.3-alpine` (cổng `8000`) | Phục vụ API local `/api/*` |
 
-### Các chế độ API (`--dart-define=API_MODE=...`)
-- **`legacy` (mặc định):** Kết nối tới Backend Laravel (`/api/*`) chạy trong Docker hoặc server thật.
-- **`mock`:** Chạy dữ liệu giả lập hoàn toàn offline trên app (dùng cho UI review hoặc chạy `flutter test`, không cần Docker).
-- **`spec`:** Chế độ API chuẩn hóa `/mobile-admin/v1` (theo `SPEC-v1.md`).
+### Cấu hình địa chỉ API (`--dart-define=BASE_URL=...`)
+- **Mặc định:** App kết nối trực tiếp tới backend chính thức **`https://backend.vosa.theappnow.net/api`** (không cần truyền thêm tham số).
+- **Chạy với Docker local:** Truyền `--dart-define=BASE_URL=...` (ví dụ `http://localhost:8000/api` cho Desktop/iOS Simulator, `http://10.0.2.2:8000/api` cho Android Emulator) hoặc đổi trực tiếp tại nút **Cấu hình máy chủ** trên màn hình Đăng nhập. Chỉ chọn URL local khi muốn thử bản backend dev trong repository.
+
+### Tính năng ứng dụng
+- Đăng nhập qua API Laravel, kiểm tra trạng thái và quyền quản trị viên; tự làm mới phiên đăng nhập.
+- Dashboard vận hành và báo cáo tồn kho, phiếu cân với bộ lọc, phân trang và bố cục hỗ trợ xoay ngang.
+- Tra cứu, tạo, sửa và quản lý tài khoản người dùng; cập nhật mật khẩu cá nhân.
+- Trung tâm thông báo vận hành trong ứng dụng, tùy chọn thông báo và trạng thái cảnh báo tồn kho.
+- Cấu hình máy chủ từ màn hình đăng nhập, khóa ứng dụng/đăng nhập sinh trắc học và giao diện tiếng Việt/tiếng Anh, sáng/tối.
+
+Thông báo vận hành hiển thị trong ứng dụng, không phải thông báo đẩy (push notification).
 
 ---
 
@@ -69,9 +77,9 @@ flutter doctor -v        # Kiểm tra thiếu thành phần nào của OS tươn
 
 ---
 
-## 3. Khởi chạy Backend & Database bằng Docker (1 lệnh)
+## 3. Khởi chạy Backend Dev & Database bằng Docker (1 lệnh)
 
-Bạn **không cần cài PHP, Composer hay MySQL trên máy**. Từ thư mục gốc `VOSA`:
+Phần này chỉ dựng **backend dev local** từ thư mục `backend/`; đây không phải backend production mà ứng dụng sử dụng mặc định. Bạn **không cần cài PHP, Composer hay MySQL trên máy**. Từ thư mục gốc `VOSA`:
 
 ```bash
 docker compose up -d --build
@@ -80,7 +88,7 @@ docker compose up -d --build
 Docker sẽ tự động:
 1. Khởi tạo `mysql:8.0.40` (tên container `vosa-db`, host port `3307`) và `redis:7.4.1-alpine` (`vosa-redis`, host port `6380`).
 2. Build `vosa-backend` (`php:8.3.14-fpm-bookworm` + `composer:2.8.4`), tự động tạo `backend/.env` từ `backend/.env.example`, chạy `composer install` nếu thiếu `vendor/`, đợi MySQL sẵn sàng.
-3. Tự động chạy `php artisan migrate --force` và **tự động seed dữ liệu mẫu (`DevelopmentSeeder`)** nếu bảng `users` đang trống.
+3. Tự động chạy `php artisan migrate --force` và **tự động seed dữ liệu dev (`DevelopmentSeeder`)** nếu bảng `users` đang trống.
 4. Khởi động `vosa-nginx` mở API tại **`http://localhost:8000/api`**.
 
 Theo dõi quá trình khởi tạo lần đầu (mất khoảng 30–60 giây cho migration + seed):
@@ -91,8 +99,9 @@ Khi thấy dòng `[vosa-backend] Starting PHP-FPM...` nghĩa là API đã sẵn 
 
 *(Nếu cổng `8000`, `3307` hoặc `6380` trên máy bạn đang bị dịch vụ khác chiếm, chạy kèm biến môi trường, ví dụ: `BACKEND_PORT=8080 MYSQL_PORT=3308 docker compose up -d`)*
 
-### Tài khoản Admin mặc định để đăng nhập
+### Tài khoản Admin mẫu của backend dev
 > Lưu ý: Mobile App là **VOSA Admin**, chỉ cho phép tài khoản có vai trò **Admin** đăng nhập (tài khoản `operator_user`, `ceo_user`, `client_user` sẽ bị chặn quyền theo SPEC).
+> Các tài khoản dưới đây chỉ được seed vào database Docker local; không dùng chúng để đăng nhập backend production.
 
 | Tên đăng nhập | Mật khẩu | Vai trò |
 | :--- | :--- | :--- |
@@ -112,26 +121,26 @@ docker compose down -v && docker compose up -d
 
 ## 4. Chạy & Test trực tiếp trên Windows / macOS / Linux
 
-### 4.1. Chạy kiểm tra tự động (Static Analysis + 47 Unit/Widget Tests)
+### 4.1. Chạy kiểm tra tự động (Static Analysis & Unit Tests)
 Chạy được trên cả Windows, macOS và Linux mà không cần bật Docker:
 ```bash
 flutter analyze
-flutter test --dart-define=API_MODE=mock
+flutter test
 ```
 
 ### 4.2. Mở ứng dụng Desktop trực tiếp (không cần mở máy ảo)
-Kết nối tới Docker Backend đang chạy ở `http://localhost:8000/api`:
+Kết nối tới backend chính thức (`https://backend.vosa.theappnow.net/api`):
 ```bash
 # Trên Windows:
-flutter run -d windows --dart-define=API_MODE=legacy --dart-define=BASE_URL=http://localhost:8000/api
+flutter run -d windows
 
 # Trên macOS:
-flutter run -d macos --dart-define=API_MODE=legacy --dart-define=BASE_URL=http://localhost:8000/api
+flutter run -d macos
 
 # Trên Linux:
-flutter run -d linux --dart-define=API_MODE=legacy --dart-define=BASE_URL=http://localhost:8000/api
+flutter run -d linux
 ```
-> Mẹo: Nếu chưa muốn bật Docker, truyền `--dart-define=API_MODE=mock` để xem giao diện và dữ liệu mẫu ngay lập tức.
+Nếu muốn kết nối tới Docker Backend local (`http://localhost:8000/api`), thêm `--dart-define=BASE_URL=http://localhost:8000/api`.
 
 ---
 
@@ -150,31 +159,44 @@ flutter run -d linux --dart-define=API_MODE=legacy --dart-define=BASE_URL=http:/
 1. Mở Android Studio → **Device Manager** → tạo một máy ảo (ví dụ Pixel 8, API 35/36) và khởi động nó.
 2. Kiểm tra `flutter devices` thấy `emulator-5554` rồi chạy:
    ```bash
-   flutter run -d emulator-5554 \
-     --dart-define=API_MODE=legacy \
-     --dart-define=BASE_URL=http://10.0.2.2:8000/api
+   # Kết nối backend chính thức (https://backend.vosa.theappnow.net/api):
+   flutter run -d emulator-5554
+
+   # Hoặc kết nối Docker Backend local trên máy tính:
+   flutter run -d emulator-5554 --dart-define=BASE_URL=http://10.0.2.2:8000/api
    ```
    *(Trên Android Emulator, `10.0.2.2` là địa chỉ trỏ về `localhost` của máy tính host đang chạy Docker.)*
 
 ### 5.3. Chạy hoặc cài APK lên Điện thoại Android thật
-1. **Lấy địa chỉ IP LAN của máy tính đang chạy Docker** (điện thoại và máy tính phải cùng mạng Wi-Fi):
-   - Windows: `ipconfig` (xem mục `IPv4 Address` của Wi-Fi, ví dụ `192.168.1.50`).
-   - macOS: `ipconfig getifaddr en0`.
-   - Linux: `hostname -I | awk '{print $1}'`.
-2. **Mở cổng `8000` trên Firewall máy tính** nếu hệ điều hành chặn kết nối LAN vào:
-   - Linux (UFW): `sudo ufw allow 8000/tcp` (hoặc Fedora: `sudo firewall-cmd --add-port=8000/tcp`).
-   - Windows: Cho phép inbound TCP port `8000` trong Windows Defender Firewall (Private network).
-3. **Cách A — Cắm cáp chạy trực tiếp:** Bật *Developer Options → USB Debugging* trên điện thoại, cắm cáp USB, xác nhận *Allow USB debugging*, kiểm tra `flutter devices` rồi chạy:
+
+#### Cách A — Cắm cáp USB chạy trực tiếp (Kết nối Backend chính thức)
+Khi dùng backend chính thức (`https://backend.vosa.theappnow.net/api`), điện thoại chỉ cần có kết nối Internet (Wi-Fi/4G/5G), **không cần** cấu hình IP LAN hay mở Firewall trên máy tính:
+
+1. **Bật gỡ lỗi USB trên điện thoại Android:**
+   - Vào *Settings (Cài đặt) → About phone (Giới thiệu điện thoại)* → chạm **7 lần** vào *Build number (Số hiệu bản tạo)* để mở **Developer options (Tùy chọn nhà phát triển)**.
+   - Vào *Settings → System → Developer options* → bật **USB debugging (Gỡ lỗi USB)**.
+2. **Kết nối cáp USB:** Cắm cáp dữ liệu vào máy tính, trên màn hình điện thoại bấm **Allow (Cho phép)** ở hộp thoại *"Allow USB debugging?"* (nên tích *Always allow from this computer*).
+3. **Kiểm tra thiết bị nhận diện:**
    ```bash
-   flutter run --dart-define=API_MODE=legacy --dart-define=BASE_URL=http://<LAN-IP>:8000/api
+   flutter devices
    ```
-4. **Cách B — Build file `.apk` gửi cài đặt:**
+   Ghi nhận mã thiết bị Android (ví dụ `RFCW30XXXXX`).
+4. **Chạy app trực tiếp lên điện thoại:**
    ```bash
-   flutter build apk --release \
-     --dart-define=API_MODE=legacy \
-     --dart-define=BASE_URL=http://<LAN-IP>:8000/api
+   # Mặc định kết nối thẳng tới https://backend.vosa.theappnow.net/api
+   flutter run -d <device-id>
+
+   # (Hoặc nếu chỉ có 1 thiết bị đang cắm, có thể gõ ngắn gọn:)
+   flutter run
    ```
-   File xuất ra tại `build/app/outputs/flutter-apk/app-release.apk`. Ngay trên màn hình **Đăng nhập** của app cũng có nút **Cấu hình máy chủ** cho phép đổi nhanh URL sang `Localhost`, `Android Emulator`, hoặc nhập bất kỳ `http://<LAN-IP>:8000/api` nào mà không cần build lại APK.
+   *(Nếu muốn trỏ sang Docker local trên máy tính thay vì backend chính thức, đảm bảo cùng Wi-Fi, mở cổng `8000` trên Firewall và chạy `flutter run -d <device-id> --dart-define=BASE_URL=http://<LAN-IP>:8000/api`.)*
+
+#### Cách B — Build file `.apk` gửi cài đặt
+```bash
+# Mặc định trỏ về https://backend.vosa.theappnow.net/api:
+flutter build apk --release
+```
+File xuất ra tại `build/app/outputs/flutter-apk/app-release.apk`.
 
 ---
 
@@ -186,9 +208,9 @@ flutter run -d linux --dart-define=API_MODE=legacy --dart-define=BASE_URL=http:/
 ```bash
 cd ios && pod install && cd ..
 open -a Simulator
-flutter run -d ios \
-  --dart-define=API_MODE=legacy \
-  --dart-define=BASE_URL=http://localhost:8000/api
+flutter run -d ios
+# Hoặc kết nối Docker local:
+flutter run -d ios --dart-define=BASE_URL=http://localhost:8000/api
 ```
 
 ### 6.2. Chạy trên iPhone thật
@@ -202,11 +224,13 @@ flutter run -d ios \
    - Tích chọn **Automatically manage signing**.
    - Ở mục **Team**, đăng nhập Apple ID cá nhân (*Personal Team* miễn phí dùng tốt để test 7 ngày/lần).
    - Đổi **Bundle Identifier** thành một tên duy nhất (ví dụ `com.<ten-cua-ban>.vosa-admin`) để Xcode cấp provisioning profile.
-5. Chạy app từ terminal (thay `<MAC-LAN-IP>` bằng IP Wi-Fi của máy Mac từ lệnh `ipconfig getifaddr en0`):
+5. Chạy app từ terminal (thay `<MAC-LAN-IP>` bằng IP Wi-Fi của máy Mac từ lệnh `ipconfig getifaddr en0` nếu dùng Docker local):
    ```bash
-   flutter run -d <iphone-device-id> \
-     --dart-define=API_MODE=legacy \
-     --dart-define=BASE_URL=http://<MAC-LAN-IP>:8000/api
+   # Kết nối backend chính thức:
+   flutter run -d <iphone-device-id>
+
+   # Hoặc kết nối Docker local:
+   flutter run -d <iphone-device-id> --dart-define=BASE_URL=http://<MAC-LAN-IP>:8000/api
    ```
 6. **Lần đầu mở app trên iPhone:**
    - Nếu iPhone báo *Untrusted Developer*: vào *Settings → General → VPN & Device Management* → chọn Apple ID của bạn → bấm **Trust**.
@@ -214,24 +238,8 @@ flutter run -d ios \
 
 ---
 
-## 7. Đẩy Monorepo lên GitHub (Repo mới hoặc Branch mới)
+## 7. Xử lý sự cố thường gặp
 
-Sau khi đã tạo một repository mới trên GitHub:
-
-```bash
-# Đẩy lên repo GitHub mới (nhánh main)
-git remote add origin <GITHUB_REPO_URL>
-git push -u origin main
-
-# Hoặc nếu đẩy vào một branch mới tách riêng trên repo có sẵn
-git checkout -b feat/vosa-mobile-docker
-git push -u origin feat/vosa-mobile-docker
-```
-
----
-
-## 8. Xử lý sự cố thường gặp
-
-- **Lỗi `SQLSTATE[HY000] [2002] Connection refused` khi đăng nhập:** Container MySQL chưa chạy hoặc đang khởi động. Chạy `docker compose ps` và `docker compose logs -f db` để kiểm tra.
+- **Lỗi `SQLSTATE[HY000] [2002] Connection refused` khi dùng backend dev local:** Container MySQL chưa chạy hoặc đang khởi động. Chạy `docker compose ps` và `docker compose logs -f db` để kiểm tra. Lỗi này không liên quan tới database production.
 - **Điện thoại thật không kết nối được `http://<LAN-IP>:8000/api`:** Kiểm tra máy tính và điện thoại có chung Wi-Fi (tắt cách ly AP Isolation trên router), tắt VPN, mở port `8000` trên Firewall, và đảm bảo Docker nginx đang listen `0.0.0.0:8000` (`docker compose ps`).
-- **Sửa code Backend / Reset DB:** Chỉ cần sửa trực tiếp file trong `backend/` (volume đã mount live), còn nếu muốn xóa DB seed lại từ đầu chạy `docker compose down -v && docker compose up -d`.
+- **Sửa backend dev / Reset DB local:** Chỉ cần sửa trực tiếp file trong `backend/` (volume đã mount live). Muốn xóa database dev và seed lại từ đầu, chạy `docker compose down -v && docker compose up -d`. Thao tác này không tác động tới backend production.

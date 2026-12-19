@@ -29,6 +29,7 @@ use App\Repositories\WWeighingSlip\IWWeighingSlipRepository;
 use App\Repositories\WWeighingSlipSplit\IWWeighingSlipSplitRepository;
 use App\Services\WeighingSlipRequest\IWeighingSlipRequestService;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -75,6 +76,141 @@ class WWeighingSlipService extends \App\Services\BaseService implements IWWeighi
         }
     }
 
+    private function buildSearchQuery(array $rawConditions, bool $onlyTrashed = false): Builder
+    {
+        $basicFilter = new BasicFilter();
+        $query       = $this->wWeighingSlipRepos->search($basicFilter, onlyTrashed: $onlyTrashed);
+
+        $query = $query->whereNull('parent_id');
+
+        if (isset($rawConditions['name'])) {
+            $param = StringHelper::escapeLikeQueryParameter($rawConditions['name']);
+            $query = $this->wWeighingSlipRepos->queryOnAField(["upper(name)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['name' => $param]);
+        }
+
+        if (isset($rawConditions['w_transport_order_id'])) {
+            $query = $this->wWeighingSlipRepos->queryOnAField(['w_transport_order_id', '=', $rawConditions['w_transport_order_id']], $query);
+        }
+
+        if (isset($rawConditions['car_plate'])) {
+            $param = StringHelper::escapeLikeQueryParameter($rawConditions['car_plate']);
+            $query = $this->wWeighingSlipRepos->queryOnAField(["upper(car_plate)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['car_plate' => $param]);
+        }
+
+        if (isset($rawConditions['warehouse_id'])) {
+            $query = $this->wWeighingSlipRepos->queryOnAField(['warehouse_id', '=', $rawConditions['warehouse_id']], $query);
+        }
+
+        // slip_number
+        if (isset($rawConditions['slip_number'])) {
+            $param = StringHelper::escapeLikeQueryParameter($rawConditions['slip_number']);
+            $query = $this->wWeighingSlipRepos->queryOnAField(["upper(slip_number)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['slip_number' => $param]);
+        }
+
+        // good_id
+        if (isset($rawConditions['good_id'])) {
+            $query = $this->wWeighingSlipRepos->queryOnAField(['good_id', '=', $rawConditions['good_id']], $query);
+        }
+
+        // owner_good_id
+        if (isset($rawConditions['owner_good_id'])) {
+            $query = $this->wWeighingSlipRepos->queryOnAField(['owner_good_id', '=', $rawConditions['owner_good_id']], $query);
+        }
+
+        if (isset($rawConditions['partner_id'])) {
+            $query = $this->wWeighingSlipRepos->queryOnAField(['partner_id', '=', $rawConditions['partner_id']], $query);
+        }
+
+        if (isset($rawConditions['ro'])) {
+            $paramRo = StringHelper::escapeLikeQueryParameter($rawConditions['ro']);
+            $query = $this->wWeighingSlipRepos->queryOnAField(["upper(ro)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['ro' => $paramRo]);
+        }
+
+        if (isset($rawConditions['input_mode'])) {
+            $query = $this->wWeighingSlipRepos->queryOnAField(['input_mode', '=', $rawConditions['input_mode']], $query);
+        }
+
+        // good_direction
+        if (isset($rawConditions['good_direction'])) {
+            $query = $this->wWeighingSlipRepos->queryOnAField(['good_direction', '=', $rawConditions['good_direction']], $query);
+        }
+
+        // time_range
+        if (isset($rawConditions['time_range']) && $rawConditions['time_range'] != []) {
+            $start = $rawConditions['time_range'][0];
+            $end   = $rawConditions['time_range'][1];
+
+            $query = $this->wWeighingSlipRepos->queryOnDateRangeField($query, 'weighing_date', ['from' => $start, 'to' => $end]);
+        }
+
+        if (isset($rawConditions['vessel_id'])) {
+            $query = $this->wWeighingSlipRepos->searchVesselId($query, $rawConditions['vessel_id']);
+        }
+
+        if (isset($rawConditions['w_vessel_voyage_id'])) {
+            $query = $this->wWeighingSlipRepos->searchWVesselVoyageId($query, $rawConditions['w_vessel_voyage_id']);
+        }
+
+        if (isset($rawConditions['updated_date'])) {
+            $query = $this->wWeighingSlipRepos->queryOnDateRangeField($query, 'updated_at', $rawConditions['updated_date']);
+        }
+        if (isset($rawConditions['created_date'])) {
+            $query = $this->wWeighingSlipRepos->queryOnDateRangeField($query, 'created_at', $rawConditions['created_date']);
+        }
+
+        if (isset($rawConditions['vessel_voyage_num'])) {
+            $query = $query->whereHas('wTransportOrder', function ($query) use ($rawConditions) {
+                $query->where('vessel_voyage_num', 'like', '%' . $rawConditions['vessel_voyage_num'] . '%');
+            });
+        }
+
+        if (isset($rawConditions['declaration_number'])) {
+            $query = $query->whereHas('wTransportOrder', function ($query) use ($rawConditions) {
+                $query->where('declaration_number', 'like', '%' . $rawConditions['declaration_number'] . '%');
+            });
+        }
+
+        if (isset($rawConditions['keyword']) && trim((string) $rawConditions['keyword']) !== '') {
+            $kw = trim((string) $rawConditions['keyword']);
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $kw);
+            $likeUpper = '%' . mb_strtoupper($escaped, 'UTF-8') . '%';
+            $likePlain = '%' . $escaped . '%';
+            $query = $query->where(function ($q) use ($likeUpper, $likePlain) {
+                $q->whereRaw('upper(ro) LIKE BINARY ?', [$likeUpper])
+                    ->orWhereHas('wTransportOrder', function ($sub) use ($likePlain) {
+                        $sub->where('declaration_number', 'like', $likePlain)
+                            ->orWhere('vessel_voyage_num', 'like', $likePlain);
+                    })
+                    ->orWhereHas('wVesselVoyage', function ($sub) use ($likePlain) {
+                        $sub->where('voyage_no', 'like', $likePlain);
+                    });
+            });
+        }
+
+        return $query;
+    }
+
+    public function summarizeSearch(array $rawConditions, bool $onlyTrashed = false): array
+    {
+        try {
+            $query = $this->buildSearchQuery($rawConditions, $onlyTrashed);
+            $row = $query->selectRaw(
+                'COALESCE(SUM(COALESCE(netweight, 0)), 0) as total_net_weight_kg, ' .
+                'COALESCE(SUM(COALESCE(netweight, 0) - COALESCE(delivered, 0)), 0) as total_difference_kg'
+            )->first();
+
+            return [
+                'total_net_weight_kg' => (float) ($row->total_net_weight_kg ?? 0),
+                'total_difference_kg' => (float) ($row->total_difference_kg ?? 0),
+            ];
+        } catch (Exception $e) {
+            throw new ActionFailException(
+                message: 'summarizeSearch: ' . json_encode(['conditions' => $rawConditions]),
+                previous: $e
+            );
+        }
+    }
+
     /**
      * Search list of items
      *
@@ -88,98 +224,7 @@ class WWeighingSlipService extends \App\Services\BaseService implements IWWeighi
     public function search(array $rawConditions, PaginationInfo &$paging = null, array $withs = [], bool $onlyTrashed = false): Collection
     {
         try {
-            $basicFilter = new BasicFilter();
-            $query       = $this->wWeighingSlipRepos->search($basicFilter, onlyTrashed: $onlyTrashed);
-
-            $query = $query->whereNull('parent_id');
-
-            if (isset($rawConditions['name'])) {
-                $param = StringHelper::escapeLikeQueryParameter($rawConditions['name']);
-                $query = $this->wWeighingSlipRepos->queryOnAField(["upper(name)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['name' => $param]);
-            }
-
-            if (isset($rawConditions['w_transport_order_id'])) {
-                $query = $this->wWeighingSlipRepos->queryOnAField(['w_transport_order_id', '=', $rawConditions['w_transport_order_id']], $query);
-            }
-
-            if (isset($rawConditions['car_plate'])) {
-                $param = StringHelper::escapeLikeQueryParameter($rawConditions['car_plate']);
-                $query = $this->wWeighingSlipRepos->queryOnAField(["upper(car_plate)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['car_plate' => $param]);
-            }
-
-            if (isset($rawConditions['warehouse_id'])) {
-                $query = $this->wWeighingSlipRepos->queryOnAField(['warehouse_id', '=', $rawConditions['warehouse_id']], $query);
-            }
-
-            // slip_number
-            if (isset($rawConditions['slip_number'])) {
-                $param = StringHelper::escapeLikeQueryParameter($rawConditions['slip_number']);
-                $query = $this->wWeighingSlipRepos->queryOnAField(["upper(slip_number)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['slip_number' => $param]);
-            }
-
-            // good_id
-            if (isset($rawConditions['good_id'])) {
-                $query = $this->wWeighingSlipRepos->queryOnAField(['good_id', '=', $rawConditions['good_id']], $query);
-            }
-
-            // owner_good_id
-            if (isset($rawConditions['owner_good_id'])) {
-                $query = $this->wWeighingSlipRepos->queryOnAField(['owner_good_id', '=', $rawConditions['owner_good_id']], $query);
-            }
-
-            if (isset($rawConditions['partner_id'])) {
-                $query = $this->wWeighingSlipRepos->queryOnAField(['partner_id', '=', $rawConditions['partner_id']], $query);
-            }
-
-            if (isset($rawConditions['ro'])) {
-                $paramRo = StringHelper::escapeLikeQueryParameter($rawConditions['ro']);
-                $query = $this->wWeighingSlipRepos->queryOnAField(["upper(ro)", 'LIKE BINARY', "upper(concat('%', ? , '%'))"], $query, positionalBindings: ['ro' => $paramRo]);
-            }
-
-            if (isset($rawConditions['input_mode'])) {
-                $query = $this->wWeighingSlipRepos->queryOnAField(['input_mode', '=', $rawConditions['input_mode']], $query);
-            }
-
-            // good_direction
-            if (isset($rawConditions['good_direction'])) {
-                $query = $this->wWeighingSlipRepos->queryOnAField(['good_direction', '=', $rawConditions['good_direction']], $query);
-            }
-
-            // time_range
-            if (isset($rawConditions['time_range']) && $rawConditions['time_range'] != []) {
-                $start = $rawConditions['time_range'][0];
-                $end   = $rawConditions['time_range'][1];
-
-                $query = $this->wWeighingSlipRepos->queryOnDateRangeField($query, 'weighing_date', ['from' => $start, 'to' => $end]);
-            }
-
-            if (isset($rawConditions['vessel_id'])) {
-                $query = $this->wWeighingSlipRepos->searchVesselId($query, $rawConditions['vessel_id']);
-            }
-
-            if (isset($rawConditions['w_vessel_voyage_id'])) {
-                $query = $this->wWeighingSlipRepos->searchWVesselVoyageId($query, $rawConditions['w_vessel_voyage_id']);
-            }
-
-            if (isset($rawConditions['updated_date'])) {
-                $query = $this->wWeighingSlipRepos->queryOnDateRangeField($query, 'updated_at', $rawConditions['updated_date']);
-            }
-            if (isset($rawConditions['created_date'])) {
-                $query = $this->wWeighingSlipRepos->queryOnDateRangeField($query, 'created_at', $rawConditions['created_date']);
-            }
-
-            if (isset($rawConditions['vessel_voyage_num'])) {
-                $query = $query->whereHas('wTransportOrder', function ($query) use ($rawConditions) {
-                    $query->where('vessel_voyage_num', 'like', '%' . $rawConditions['vessel_voyage_num'] . '%');
-                });
-            }
-
-            if (isset($rawConditions['declaration_number'])) {
-                $query = $query->whereHas('wTransportOrder', function ($query) use ($rawConditions) {
-                    $query->where('declaration_number', 'like', '%' . $rawConditions['declaration_number'] . '%');
-                });
-            }
-
+            $query = $this->buildSearchQuery($rawConditions, $onlyTrashed);
             $query = $this->wWeighingSlipRepos->with($withs, $query);
 
             if (! is_null($paging)) {

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:bcrypt/bcrypt.dart';
 import 'package:dio/dio.dart';
 
@@ -22,22 +25,39 @@ class LegacyAuthRemoteDataSource implements AuthRemoteDataSource {
   final SecureStorageService _storage;
   final PrefsService _prefsService;
 
-  Future<String> _getOrCreateHandshakeHash(String identifier) async {
+  Future<String>? _handshakeHashFuture;
+
+  /// Pre-computes and caches the device's bcrypt handshake hash off the UI
+  /// isolate so the first login tap does not stall on key derivation.
+  Future<void> prewarmHandshake() async {
+    if (AppEnv.handshakeHash.isNotEmpty) return;
+    final identifier = await _storage.getOrCreateDeviceIdentifier();
+    await _getOrCreateHandshakeHash(identifier);
+  }
+
+  Future<String> _getOrCreateHandshakeHash(String identifier) {
     if (AppEnv.handshakeHash.isNotEmpty) {
-      return AppEnv.handshakeHash;
+      return Future.value(AppEnv.handshakeHash);
     }
+    return _handshakeHashFuture ??= _computeOrVerifyHandshakeHash(identifier);
+  }
+
+  Future<String> _computeOrVerifyHandshakeHash(String identifier) async {
     final expectedInput = '${AppEnv.channelHook}$identifier';
     final cached = await _storage.readHandshakeHash();
-    if (cached != null &&
-        cached.startsWith(r'$2y$') &&
-        BCrypt.checkpw(expectedInput, cached.replaceFirst(r'$2y$', r'$2a$'))) {
-      return cached;
+    if (cached != null && cached.startsWith(r'$2y$')) {
+      final isValid = await Isolate.run(
+        () => BCrypt.checkpw(expectedInput, cached.replaceFirst(r'$2y$', r'$2a$')),
+      );
+      if (isValid) return cached;
     }
     // Laravel's BcryptHasher requires the `$2y$` prefix; Dart's bcrypt package emits `$2a$`.
-    final generated = BCrypt.hashpw(
-      expectedInput,
-      BCrypt.gensalt(logRounds: 10),
-    ).replaceFirst(r'$2a$', r'$2y$');
+    final generated = await Isolate.run(
+      () => BCrypt.hashpw(
+        expectedInput,
+        BCrypt.gensalt(logRounds: 10),
+      ).replaceFirst(r'$2a$', r'$2y$'),
+    );
     await _storage.writeHandshakeHash(generated);
     return generated;
   }

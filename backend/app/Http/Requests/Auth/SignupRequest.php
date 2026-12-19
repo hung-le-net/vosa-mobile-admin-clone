@@ -36,7 +36,7 @@ class SignupRequest extends BaseRequest
     {
         return [
             'username' => ['required', 'string'],
-            'password' => ['required', 'min:6'],
+            'password' => ['required', 'min:8'],
             'name' => ['required', 'string'],
             'email' => ['required', 'string', 'email'],
         ];

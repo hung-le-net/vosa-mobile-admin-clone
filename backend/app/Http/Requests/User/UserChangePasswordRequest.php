@@ -26,7 +26,7 @@ class UserChangePasswordRequest extends BaseRequest
     {
         return [
             'old_password' => 'required|string|max:255',
-            'new_password' => 'required|string|confirmed|min:6',
+            'new_password' => 'required|string|confirmed|min:8',
         ];
     }
 }

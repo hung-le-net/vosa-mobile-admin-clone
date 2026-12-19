@@ -112,7 +112,7 @@ void main() {
       const Offset(0, -350),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Thông tin trọng lượng (Chuẩn VOSA)'), findsOneWidget);
+    expect(find.text('Thông tin trọng lượng'), findsOneWidget);
   });
 }
 

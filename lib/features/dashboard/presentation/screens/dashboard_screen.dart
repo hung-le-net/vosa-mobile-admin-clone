@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -7,24 +8,71 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/network/api_envelope.dart';
+import '../../../../core/network/dio_client.dart';
+import '../../../../core/network/shared_snapshot_cache.dart';
+import '../../../../core/notifications/in_app_notification_provider.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/in_app_notification_bell.dart';
+import '../../../../core/widgets/orientation_toggle_button.dart';
 import '../../../../core/widgets/skeleton_loaders.dart';
 import '../../../../core/widgets/status_views.dart';
+import '../../../../core/widgets/vosa_modal.dart';
 import '../../domain/dashboard_models.dart';
 import '../providers/dashboard_provider.dart';
 
 /// Strict Read-Only Operations Overview Screen (SPEC F3.1 - F3.3).
 /// Intentionally has ZERO CUD actions (no create, edit, delete, or status toggle).
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  DashboardData? _lastLoadedData;
+  DashboardData? _lastSyncedData;
+
+  @override
+  Widget build(BuildContext context) {
     final period = ref.watch(dashboardPeriodProvider);
     final dataAsync = ref.watch(dashboardDataProvider);
+    final alertPrefs = ref.watch(alertPreferencesProvider);
+    final inAppState = ref.watch(inAppNotificationProvider);
     final strings = AppStrings.of(ref.watch(appSettingsProvider).language);
+    if (dataAsync.hasValue) {
+      final loaded = dataAsync.value;
+      _lastLoadedData = loaded;
+      if (loaded != null && !identical(_lastSyncedData, loaded)) {
+        _lastSyncedData = loaded;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ref
+              .read(inAppNotificationProvider.notifier)
+              .syncFromDashboardAlerts(loaded.alerts);
+        });
+      }
+    }
+    final displayData = dataAsync.value ?? _lastLoadedData;
+
+    final visibleAlerts = displayData == null
+        ? const <OperationalAlert>[]
+        : [
+            ...filterAlertsByPreferences(displayData.alerts, alertPrefs),
+            ...filterAlertsByPreferences(
+              inAppState.alerts
+                  .where(
+                    (a) =>
+                        (a.type == AlertType.planStatus ||
+                            a.type == AlertType.negativeStock) &&
+                        !displayData.alerts.any((d) => d.id == a.id),
+                  )
+                  .toList(growable: false),
+              alertPrefs,
+            ),
+          ];
 
     String periodLabel(DashboardPeriod p) => switch (p) {
           DashboardPeriod.today => strings.periodToday,
@@ -34,31 +82,10 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const OrientationToggleButton(),
         title: Text(strings.dashboardTitle),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 14),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.visibility_outlined,
-                  size: 14,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  strings.readOnlyBadge,
-                  style: const TextStyle(fontSize: 11.5, color: Colors.white),
-                ),
-              ],
-            ),
-          ),
+        actions: const [
+          InAppNotificationBell(),
         ],
       ),
       body: Column(
@@ -89,44 +116,63 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
           const Divider(height: 1),
+          if (dataAsync.isLoading && displayData != null)
+            const LinearProgressIndicator(minHeight: 2),
           Expanded(
-            child: dataAsync.when(
-              loading: () => const SkeletonCardList(itemCount: 5),
-              error: (err, _) => ErrorRetryView(
-                message: err is ApiException
-                    ? err.message
-                    : strings.dashboardLoadError,
-                onRetry: () => ref.invalidate(dashboardDataProvider),
-              ),
-              data: (data) => RefreshIndicator(
-                onRefresh: () async {
-                  ref.invalidate(dashboardDataProvider);
-                  await ref.read(dashboardDataProvider.future);
-                },
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-                  children: [
-                    _KpiGrid(summary: data.summary, strings: strings),
-                    if (period != DashboardPeriod.today) ...[
-                      const SizedBox(height: 14),
-                      _VolumeTrendCard(
-                        key: const ValueKey('dashboard_volume_chart_card'),
-                        period: period,
-                        points: data.volumeSeries,
-                        strings: strings,
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    _AlertsSection(alerts: data.alerts, strings: strings),
-                    const SizedBox(height: 16),
-                    _ActivePlansSection(
-                      plans: data.activePlans,
-                      strings: strings,
+            child: displayData == null
+                ? dataAsync.when(
+                    loading: () => const SkeletonCardList(itemCount: 5),
+                    error: (err, _) => ErrorRetryView(
+                      message: err is ApiException
+                          ? err.message
+                          : strings.dashboardLoadError,
+                      onRetry: () =>
+                          ref.invalidate(dashboardDataByPeriodProvider(period)),
                     ),
-                  ],
-                ),
-              ),
-            ),
+                    data: (_) => const SizedBox.shrink(),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () async {
+                      SharedSnapshotCache.invalidateForDio(
+                        ref.read(dioProvider),
+                      );
+                      ref.invalidate(dashboardDataByPeriodProvider(period));
+                      unawaited(
+                        ref.read(inAppNotificationProvider.notifier).pollNow(),
+                      );
+                      await ref.read(
+                        dashboardDataByPeriodProvider(period).future,
+                      );
+                    },
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+                      children: [
+                        _KpiGrid(
+                          summary: displayData.summary,
+                          strings: strings,
+                        ),
+                        if (period != DashboardPeriod.today) ...[
+                          const SizedBox(height: 14),
+                          _VolumeTrendCard(
+                            key: const ValueKey('dashboard_volume_chart_card'),
+                            period: period,
+                            points: dataAsync.value?.volumeSeries ?? const [],
+                            strings: strings,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        _AlertsSection(
+                          alerts: visibleAlerts,
+                          strings: strings,
+                        ),
+                        const SizedBox(height: 16),
+                        _ActivePlansSection(
+                          plans: displayData.activePlans,
+                          strings: strings,
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),
@@ -142,11 +188,13 @@ class _KpiGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
     return GridView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: isLandscape ? 4 : 2,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
         mainAxisExtent: 106,
@@ -158,7 +206,6 @@ class _KpiGrid extends StatelessWidget {
             summary.totalImportKg,
             unit: strings.tonsUnit,
           ),
-          subtitle: VosaFormatters.formatKg(summary.totalImportKg),
           icon: Icons.south_west_rounded,
           accent: VosaColors.teal,
         ),
@@ -168,7 +215,6 @@ class _KpiGrid extends StatelessWidget {
             summary.totalExportKg,
             unit: strings.tonsUnit,
           ),
-          subtitle: VosaFormatters.formatKg(summary.totalExportKg),
           icon: Icons.north_east_rounded,
           accent: VosaColors.info,
         ),
@@ -200,14 +246,14 @@ class _KpiCard extends StatelessWidget {
   const _KpiCard({
     required this.title,
     required this.value,
-    required this.subtitle,
+    this.subtitle,
     required this.icon,
     required this.accent,
   });
 
   final String title;
   final String value;
-  final String subtitle;
+  final String? subtitle;
   final IconData icon;
   final Color accent;
 
@@ -257,15 +303,18 @@ class _KpiCard extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.tabularNumber.copyWith(
-                fontSize: 11.5,
-                color: VosaColors.textMuted,
-              ),
-            ),
+            if (subtitle != null && subtitle!.isNotEmpty)
+              Text(
+                subtitle!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.tabularNumber.copyWith(
+                  fontSize: 11.5,
+                  color: VosaColors.textMuted,
+                ),
+              )
+            else
+              const SizedBox(height: 14),
           ],
         ),
       ),
@@ -394,6 +443,7 @@ class _VolumeTrendCard extends StatelessWidget {
     required Color labelColor,
   }) {
     return BarChart(
+      duration: Duration.zero,
       BarChartData(
         maxY: yMax,
         alignment: BarChartAlignment.spaceAround,
@@ -699,15 +749,8 @@ class _VolumeTrendCard extends StatelessWidget {
     return niceStep * 4.0;
   }
 
-  static String _formatAxisTons(double tons) {
-    if (tons == 0) return '0';
-    if (tons >= 1000) {
-      final k = tons / 1000.0;
-      return k % 1 == 0 ? '${k.toInt()}k' : '${k.toStringAsFixed(1)}k';
-    }
-    if (tons >= 10 || tons % 1 == 0) return '${tons.round()}';
-    return tons.toStringAsFixed(1);
-  }
+  static String _formatAxisTons(double tons) =>
+      VosaFormatters.formatCompactTonsAxis(tons);
 }
 
 class _LegendItem extends StatelessWidget {
@@ -744,6 +787,28 @@ class _AlertsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final groups = <({
+      AlertSeverity severity,
+      AlertType type,
+      List<OperationalAlert> items,
+    })>[];
+    const order = <(AlertSeverity, AlertType)>[
+      (AlertSeverity.high, AlertType.overload),
+      (AlertSeverity.medium, AlertType.overload),
+      (AlertSeverity.high, AlertType.negativeStock),
+      (AlertSeverity.medium, AlertType.negativeStock),
+      (AlertSeverity.high, AlertType.planStatus),
+      (AlertSeverity.medium, AlertType.planStatus),
+    ];
+    for (final (severity, type) in order) {
+      final matched = alerts
+          .where((a) => a.severity == severity && a.type == type)
+          .toList();
+      if (matched.isNotEmpty) {
+        groups.add((severity: severity, type: type, items: matched));
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -774,7 +839,7 @@ class _AlertsSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        if (alerts.isEmpty)
+        if (groups.isEmpty)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -796,13 +861,154 @@ class _AlertsSection extends StatelessWidget {
             ),
           )
         else
-          ...alerts.map(
-            (alert) => Padding(
+          ...groups.map(
+            (group) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _AlertCard(alert: alert, strings: strings),
+              child: _AlertGroupCard(
+                severity: group.severity,
+                type: group.type,
+                alerts: group.items,
+                strings: strings,
+              ),
             ),
           ),
       ],
+    );
+  }
+}
+
+class _AlertGroupCard extends StatefulWidget {
+  const _AlertGroupCard({
+    required this.severity,
+    required this.type,
+    required this.alerts,
+    required this.strings,
+  });
+
+  final AlertSeverity severity;
+  final AlertType type;
+  final List<OperationalAlert> alerts;
+  final AppStrings strings;
+
+  @override
+  State<_AlertGroupCard> createState() => _AlertGroupCardState();
+}
+
+class _AlertGroupCardState extends State<_AlertGroupCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isHigh = widget.severity == AlertSeverity.high;
+    final accent = isHigh
+        ? VosaColors.danger
+        : (widget.type == AlertType.planStatus
+            ? VosaColors.info
+            : VosaColors.warning);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark
+        ? accent.withValues(alpha: 0.15)
+        : (isHigh
+            ? VosaColors.dangerSoft
+            : (widget.type == AlertType.planStatus
+                ? VosaColors.infoSoft
+                : VosaColors.warningSoft));
+
+    final sevLabel =
+        isHigh ? widget.strings.severityHigh : widget.strings.severityMedium;
+    final typeLabel = alertTypeLabel(widget.type, widget.strings);
+
+    final previewItems = widget.alerts
+        .map((a) => widget.strings.alertTitle(a.id, a.title))
+        .take(2)
+        .join(' • ');
+    final extraCount =
+        widget.alerts.length > 2 ? ' (+${widget.alerts.length - 2})' : '';
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: ValueKey('alert_group_${widget.severity.name}_${widget.type.name}'),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          iconColor: accent,
+          collapsedIconColor: accent,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          onExpansionChanged: (v) => setState(() => _expanded = v),
+          title: Row(
+            children: [
+              Icon(
+                isHigh
+                    ? Icons.warning_amber_rounded
+                    : Icons.info_outline_rounded,
+                color: accent,
+                size: 19,
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$sevLabel • $typeLabel',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  widget.strings.alertGroupCount(widget.alerts.length),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          subtitle: _expanded
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '$previewItems$extraCount',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: isDark
+                          ? VosaColors.darkTextSecondary
+                          : VosaColors.textSecondary,
+                    ),
+                  ),
+                ),
+          children: widget.alerts
+              .map(
+                (alert) => Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _AlertCard(alert: alert, strings: widget.strings),
+                ),
+              )
+              .toList(),
+        ),
+      ),
     );
   }
 }
@@ -815,87 +1021,144 @@ class _AlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isHigh = alert.severity == AlertSeverity.high;
-    final accent = isHigh ? VosaColors.danger : VosaColors.warning;
+    final accent = alertAccentColor(alert);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark
-        ? accent.withValues(alpha: 0.15)
-        : (isHigh ? VosaColors.dangerSoft : VosaColors.warningSoft);
 
-    final sevLabel = isHigh ? strings.severityHigh : strings.severityMedium;
-    final typeLabel = alert.type == AlertType.overload
-        ? strings.alertTypeOverload
-        : strings.alertTypeNegativeStock;
-
-    return Card(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: accent.withValues(alpha: 0.35)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  isHigh
-                      ? Icons.warning_amber_rounded
-                      : Icons.info_outline_rounded,
-                  color: accent,
-                  size: 19,
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '$sevLabel • $typeLabel',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+    return Material(
+      color: Theme.of(context).cardColor.withValues(alpha: isDark ? 0.65 : 0.9),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _showAlertDetailSheet(context, alert, strings),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: accent.withValues(alpha: 0.22)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      strings.alertTitle(alert.id, alert.title),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
-                ),
-                const Spacer(),
-                Text(
-                  VosaFormatters.formatDateTime(alert.createdAt),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: VosaColors.textSecondary,
+                  const SizedBox(width: 8),
+                  Text(
+                    VosaFormatters.formatDateTime(alert.createdAt),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: VosaColors.textSecondary,
+                    ),
                   ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 16,
+                    color: VosaColors.textMuted,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                strings.alertDescription(alert.id, alert.description),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark
+                      ? VosaColors.darkTextSecondary
+                      : VosaColors.textSecondary,
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              strings.alertTitle(alert.id, alert.title),
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              strings.alertDescription(alert.id, alert.description),
-              style: TextStyle(
-                fontSize: 12.5,
-                color: isDark
-                    ? VosaColors.darkTextSecondary
-                    : VosaColors.textSecondary,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+void _showAlertDetailSheet(
+  BuildContext context,
+  OperationalAlert alert,
+  AppStrings strings,
+) {
+  final accent = alertAccentColor(alert);
+  final isHigh = alert.severity == AlertSeverity.high;
+  showVosaModalSheet<void>(
+    context: context,
+    builder: (ctx) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '${isHigh ? strings.severityHigh : strings.severityMedium} • ${alertTypeLabel(alert.type, strings)}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                VosaFormatters.formatDateTime(alert.createdAt),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: VosaColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            strings.alertTitle(alert.id, alert.title),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            strings.alertDescription(alert.id, alert.description),
+            style: const TextStyle(fontSize: 13.5),
+          ),
+          const Divider(height: 22),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${strings.warehouseLabel}: ${alert.warehouseName}',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+              Text(
+                '${strings.orderCodeLabel}: ${alert.referenceCode}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ActivePlansSection extends StatelessWidget {
@@ -906,6 +1169,20 @@ class _ActivePlansSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final importPlans = plans
+        .where((p) => p.direction == PlanDirection.importPlan)
+        .toList()
+      ..sort((a, b) => b.progressPercent.compareTo(a.progressPercent));
+    final exportPlans = plans
+        .where((p) => p.direction == PlanDirection.exportPlan)
+        .toList()
+      ..sort((a, b) => b.progressPercent.compareTo(a.progressPercent));
+
+    final groups = <(PlanDirection, List<ActivePlan>)>[
+      if (importPlans.isNotEmpty) (PlanDirection.importPlan, importPlans),
+      if (exportPlans.isNotEmpty) (PlanDirection.exportPlan, exportPlans),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -914,7 +1191,7 @@ class _ActivePlansSection extends StatelessWidget {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
-        if (plans.isEmpty)
+        if (groups.isEmpty)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -922,13 +1199,164 @@ class _ActivePlansSection extends StatelessWidget {
             ),
           )
         else
-          ...plans.map(
-            (p) => Padding(
+          ...groups.map(
+            (group) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _PlanProgressCard(plan: p, strings: strings),
+              child: _PlanGroupCard(
+                direction: group.$1,
+                plans: group.$2,
+                strings: strings,
+              ),
             ),
           ),
       ],
+    );
+  }
+}
+
+class _PlanGroupCard extends StatelessWidget {
+  const _PlanGroupCard({
+    required this.direction,
+    required this.plans,
+    required this.strings,
+  });
+
+  final PlanDirection direction;
+  final List<ActivePlan> plans;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final isImport = direction == PlanDirection.importPlan;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final totalWeighed = plans.fold<double>(0, (s, p) => s + p.weighedKg);
+    final totalPlanned = plans.fold<double>(0, (s, p) => s + p.plannedKg);
+    final totalPct =
+        totalPlanned <= 0 ? 0.0 : (totalWeighed / totalPlanned) * 100.0;
+    final clamped = (totalPct / 100.0).clamp(0.0, 1.0);
+    final overCount = plans.where((p) => p.progressPercent > 100.0).length;
+    final badgeBg = isImport ? VosaColors.successSoft : VosaColors.infoSoft;
+    final badgeFg = isImport ? VosaColors.success : VosaColors.info;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: ValueKey('plan_group_${direction.name}'),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  isImport
+                      ? strings.importPlansGroupTitle
+                      : strings.exportPlansGroupTitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: badgeFg,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                strings.kpiOrdersCount(plans.length),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? VosaColors.darkAccent : VosaColors.navy,
+                ),
+              ),
+              if (overCount > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: VosaColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    strings.overloadedPlansCount(overCount),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: VosaColors.danger,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: LinearProgressIndicator(
+                    value: clamped,
+                    minHeight: 7,
+                    backgroundColor:
+                        isDark ? VosaColors.darkBorder : VosaColors.surface,
+                    valueColor: AlwaysStoppedAnimation(
+                      totalPct > 100.0 ? VosaColors.danger : badgeFg,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${VosaFormatters.formatKg(totalWeighed)} / ${VosaFormatters.formatKg(totalPlanned)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.tabularNumber.copyWith(
+                          fontSize: 11.5,
+                          color: isDark
+                              ? VosaColors.darkTextSecondary
+                              : VosaColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      VosaFormatters.formatPercent(totalPct),
+                      style: AppTheme.tabularNumber.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: totalPct > 100.0
+                            ? VosaColors.danger
+                            : (isDark ? VosaColors.darkAccent : VosaColors.navy),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          children: plans
+              .map(
+                (p) => Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _PlanProgressCard(plan: p, strings: strings),
+                ),
+              )
+              .toList(),
+        ),
+      ),
     );
   }
 }
@@ -948,47 +1376,56 @@ class _PlanProgressCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    plan.orderCode,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      color: isDark ? VosaColors.darkAccent : VosaColors.navy,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _showPlanDetailSheet(context, plan, strings),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      plan.orderCode,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: isDark ? VosaColors.darkAccent : VosaColors.navy,
+                      ),
                     ),
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isImport
-                        ? VosaColors.successSoft
-                        : VosaColors.infoSoft,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isImport
-                        ? strings.importDirection
-                        : strings.exportDirection,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: isImport ? VosaColors.success : VosaColors.info,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isImport
+                          ? VosaColors.successSoft
+                          : VosaColors.infoSoft,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isImport
+                          ? strings.importDirection
+                          : strings.exportDirection,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isImport ? VosaColors.success : VosaColors.info,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: VosaColors.textMuted,
+                  ),
+                ],
+              ),
             const SizedBox(height: 6),
             Text(
               '${plan.vesselName} (${plan.voyageNo}) • ${plan.warehouseName}',
@@ -1025,15 +1462,20 @@ class _PlanProgressCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${VosaFormatters.formatTonsFromKg(plan.weighedKg, unit: strings.tonsUnit)} / ${VosaFormatters.formatTonsFromKg(plan.plannedKg, unit: strings.tonsUnit)}',
-                  style: AppTheme.tabularNumber.copyWith(
-                    fontSize: 12,
-                    color: isDark
-                        ? VosaColors.darkTextSecondary
-                        : VosaColors.textSecondary,
+                Expanded(
+                  child: Text(
+                    '${strings.weighedOverPlanPrefix}${VosaFormatters.formatKg(plan.weighedKg)} / ${VosaFormatters.formatKg(plan.plannedKg)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.tabularNumber.copyWith(
+                      fontSize: 12,
+                      color: isDark
+                          ? VosaColors.darkTextSecondary
+                          : VosaColors.textSecondary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   VosaFormatters.formatPercent(pct),
                   style: AppTheme.tabularNumber.copyWith(
@@ -1049,6 +1491,81 @@ class _PlanProgressCard extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
+}
+
+void _showPlanDetailSheet(
+  BuildContext context,
+  ActivePlan plan,
+  AppStrings strings,
+) {
+  final isImport = plan.direction == PlanDirection.importPlan;
+  final pct = plan.progressPercent;
+  final isOver = pct > 100.0;
+  showVosaModalSheet<void>(
+    context: context,
+    builder: (ctx) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  plan.orderCode,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  isImport ? strings.importDirection : strings.exportDirection,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 18),
+          Text('${strings.vesselVoyageLabel}: ${plan.vesselName} (${plan.voyageNo})'),
+          const SizedBox(height: 6),
+          Text('${strings.warehouseLabel}: ${plan.warehouseName}'),
+          const SizedBox(height: 6),
+          Text(strings.cargoOwnerPrefix(plan.partnerName)),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: (pct / 100.0).clamp(0.0, 1.0),
+              minHeight: 9,
+              valueColor: AlwaysStoppedAnimation(
+                isOver ? VosaColors.danger : VosaColors.teal,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${strings.weighedOverPlanPrefix}${VosaFormatters.formatKg(plan.weighedKg)} / ${VosaFormatters.formatKg(plan.plannedKg)}',
+                style: AppTheme.tabularNumber.copyWith(fontSize: 13),
+              ),
+              Text(
+                VosaFormatters.formatPercent(pct),
+                style: AppTheme.tabularNumber.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isOver ? VosaColors.danger : VosaColors.navy,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }

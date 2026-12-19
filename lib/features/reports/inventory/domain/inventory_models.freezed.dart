@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$InventoryFilter {
 
- DateTime get startDate; DateTime get endDate; int? get warehouseId; int? get vesselId; int? get voyageId; int? get partnerId; int? get goodId; bool get onlyInStock;
+ DateTime get startDate; DateTime get endDate; String get keyword; int? get warehouseId; int? get vesselId; int? get voyageId; int? get partnerId; int? get goodId; bool get onlyInStock;
 /// Create a copy of InventoryFilter
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $InventoryFilterCopyWith<InventoryFilter> get copyWith => _$InventoryFilterCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as InventoryFilter;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InventoryFilter&&(identical(other.startDate, _this.startDate) || other.startDate == _this.startDate)&&(identical(other.endDate, _this.endDate) || other.endDate == _this.endDate)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.vesselId, _this.vesselId) || other.vesselId == _this.vesselId)&&(identical(other.voyageId, _this.voyageId) || other.voyageId == _this.voyageId)&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.goodId, _this.goodId) || other.goodId == _this.goodId)&&(identical(other.onlyInStock, _this.onlyInStock) || other.onlyInStock == _this.onlyInStock));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InventoryFilter&&(identical(other.startDate, _this.startDate) || other.startDate == _this.startDate)&&(identical(other.endDate, _this.endDate) || other.endDate == _this.endDate)&&(identical(other.keyword, _this.keyword) || other.keyword == _this.keyword)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.vesselId, _this.vesselId) || other.vesselId == _this.vesselId)&&(identical(other.voyageId, _this.voyageId) || other.voyageId == _this.voyageId)&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.goodId, _this.goodId) || other.goodId == _this.goodId)&&(identical(other.onlyInStock, _this.onlyInStock) || other.onlyInStock == _this.onlyInStock));
 }
 
 
 @override
 int get hashCode {
   final _this = this as InventoryFilter;
-  return Object.hash(runtimeType,_this.startDate,_this.endDate,_this.warehouseId,_this.vesselId,_this.voyageId,_this.partnerId,_this.goodId,_this.onlyInStock);
+  return Object.hash(runtimeType,_this.startDate,_this.endDate,_this.keyword,_this.warehouseId,_this.vesselId,_this.voyageId,_this.partnerId,_this.goodId,_this.onlyInStock);
 }
 
 @override
 String toString() {
   final _this = this as InventoryFilter;
-  return 'InventoryFilter(startDate: ${_this.startDate}, endDate: ${_this.endDate}, warehouseId: ${_this.warehouseId}, vesselId: ${_this.vesselId}, voyageId: ${_this.voyageId}, partnerId: ${_this.partnerId}, goodId: ${_this.goodId}, onlyInStock: ${_this.onlyInStock})';
+  return 'InventoryFilter(startDate: ${_this.startDate}, endDate: ${_this.endDate}, keyword: ${_this.keyword}, warehouseId: ${_this.warehouseId}, vesselId: ${_this.vesselId}, voyageId: ${_this.voyageId}, partnerId: ${_this.partnerId}, goodId: ${_this.goodId}, onlyInStock: ${_this.onlyInStock})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $InventoryFilterCopyWith<$Res>  {
   factory $InventoryFilterCopyWith(InventoryFilter value, $Res Function(InventoryFilter) _then) = _$InventoryFilterCopyWithImpl;
 @useResult
 $Res call({
- DateTime startDate, DateTime endDate, int? warehouseId, int? vesselId, int? voyageId, int? partnerId, int? goodId, bool onlyInStock
+ DateTime startDate, DateTime endDate, String keyword, int? warehouseId, int? vesselId, int? voyageId, int? partnerId, int? goodId, bool onlyInStock
 });
 
 
@@ -68,11 +68,12 @@ class _$InventoryFilterCopyWithImpl<$Res>
 
 /// Create a copy of InventoryFilter
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? startDate = null,Object? endDate = null,Object? warehouseId = freezed,Object? vesselId = freezed,Object? voyageId = freezed,Object? partnerId = freezed,Object? goodId = freezed,Object? onlyInStock = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? startDate = null,Object? endDate = null,Object? keyword = null,Object? warehouseId = freezed,Object? vesselId = freezed,Object? voyageId = freezed,Object? partnerId = freezed,Object? goodId = freezed,Object? onlyInStock = null,}) {
   return _then(InventoryFilter(
 startDate: null == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as DateTime,endDate: null == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
-as DateTime,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
+as DateTime,keyword: null == keyword ? _self.keyword : keyword // ignore: cast_nullable_to_non_nullable
+as String,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
 as int?,vesselId: freezed == vesselId ? _self.vesselId : vesselId // ignore: cast_nullable_to_non_nullable
 as int?,voyageId: freezed == voyageId ? _self.voyageId : voyageId // ignore: cast_nullable_to_non_nullable
 as int?,partnerId: freezed == partnerId ? _self.partnerId : partnerId // ignore: cast_nullable_to_non_nullable
@@ -163,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  int? warehouseId,  int? vesselId,  int? voyageId,  int? partnerId,  int? goodId,  bool onlyInStock)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  String keyword,  int? warehouseId,  int? vesselId,  int? voyageId,  int? partnerId,  int? goodId,  bool onlyInStock)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _InventoryFilter() when $default != null:
-return $default(_that.startDate,_that.endDate,_that.warehouseId,_that.vesselId,_that.voyageId,_that.partnerId,_that.goodId,_that.onlyInStock);case _:
+return $default(_that.startDate,_that.endDate,_that.keyword,_that.warehouseId,_that.vesselId,_that.voyageId,_that.partnerId,_that.goodId,_that.onlyInStock);case _:
   return orElse();
 
 }
@@ -184,10 +185,10 @@ return $default(_that.startDate,_that.endDate,_that.warehouseId,_that.vesselId,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  int? warehouseId,  int? vesselId,  int? voyageId,  int? partnerId,  int? goodId,  bool onlyInStock)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime startDate,  DateTime endDate,  String keyword,  int? warehouseId,  int? vesselId,  int? voyageId,  int? partnerId,  int? goodId,  bool onlyInStock)  $default,) {final _that = this;
 switch (_that) {
 case _InventoryFilter():
-return $default(_that.startDate,_that.endDate,_that.warehouseId,_that.vesselId,_that.voyageId,_that.partnerId,_that.goodId,_that.onlyInStock);case _:
+return $default(_that.startDate,_that.endDate,_that.keyword,_that.warehouseId,_that.vesselId,_that.voyageId,_that.partnerId,_that.goodId,_that.onlyInStock);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +205,10 @@ return $default(_that.startDate,_that.endDate,_that.warehouseId,_that.vesselId,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime startDate,  DateTime endDate,  int? warehouseId,  int? vesselId,  int? voyageId,  int? partnerId,  int? goodId,  bool onlyInStock)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime startDate,  DateTime endDate,  String keyword,  int? warehouseId,  int? vesselId,  int? voyageId,  int? partnerId,  int? goodId,  bool onlyInStock)?  $default,) {final _that = this;
 switch (_that) {
 case _InventoryFilter() when $default != null:
-return $default(_that.startDate,_that.endDate,_that.warehouseId,_that.vesselId,_that.voyageId,_that.partnerId,_that.goodId,_that.onlyInStock);case _:
+return $default(_that.startDate,_that.endDate,_that.keyword,_that.warehouseId,_that.vesselId,_that.voyageId,_that.partnerId,_that.goodId,_that.onlyInStock);case _:
   return null;
 
 }
@@ -219,11 +220,12 @@ return $default(_that.startDate,_that.endDate,_that.warehouseId,_that.vesselId,_
 
 
 class _InventoryFilter implements InventoryFilter {
-  const _InventoryFilter({required this.startDate, required this.endDate, this.warehouseId, this.vesselId, this.voyageId, this.partnerId, this.goodId, this.onlyInStock = false});
+  const _InventoryFilter({required this.startDate, required this.endDate, this.keyword = '', this.warehouseId, this.vesselId, this.voyageId, this.partnerId, this.goodId, this.onlyInStock = false});
   
 
 @override final  DateTime startDate;
 @override final  DateTime endDate;
+@override@JsonKey() final  String keyword;
 @override final  int? warehouseId;
 @override final  int? vesselId;
 @override final  int? voyageId;
@@ -241,18 +243,18 @@ _$InventoryFilterCopyWith<_InventoryFilter> get copyWith => __$InventoryFilterCo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _InventoryFilter&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.vesselId, vesselId) || other.vesselId == vesselId)&&(identical(other.voyageId, voyageId) || other.voyageId == voyageId)&&(identical(other.partnerId, partnerId) || other.partnerId == partnerId)&&(identical(other.goodId, goodId) || other.goodId == goodId)&&(identical(other.onlyInStock, onlyInStock) || other.onlyInStock == onlyInStock));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _InventoryFilter&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.keyword, keyword) || other.keyword == keyword)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.vesselId, vesselId) || other.vesselId == vesselId)&&(identical(other.voyageId, voyageId) || other.voyageId == voyageId)&&(identical(other.partnerId, partnerId) || other.partnerId == partnerId)&&(identical(other.goodId, goodId) || other.goodId == goodId)&&(identical(other.onlyInStock, onlyInStock) || other.onlyInStock == onlyInStock));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,startDate,endDate,warehouseId,vesselId,voyageId,partnerId,goodId,onlyInStock);
+    return Object.hash(runtimeType,startDate,endDate,keyword,warehouseId,vesselId,voyageId,partnerId,goodId,onlyInStock);
 }
 
 @override
 String toString() {
-    return 'InventoryFilter(startDate: $startDate, endDate: $endDate, warehouseId: $warehouseId, vesselId: $vesselId, voyageId: $voyageId, partnerId: $partnerId, goodId: $goodId, onlyInStock: $onlyInStock)';
+    return 'InventoryFilter(startDate: $startDate, endDate: $endDate, keyword: $keyword, warehouseId: $warehouseId, vesselId: $vesselId, voyageId: $voyageId, partnerId: $partnerId, goodId: $goodId, onlyInStock: $onlyInStock)';
 }
 
 
@@ -263,7 +265,7 @@ abstract mixin class _$InventoryFilterCopyWith<$Res> implements $InventoryFilter
   factory _$InventoryFilterCopyWith(_InventoryFilter value, $Res Function(_InventoryFilter) _then) = __$InventoryFilterCopyWithImpl;
 @override @useResult
 $Res call({
- DateTime startDate, DateTime endDate, int? warehouseId, int? vesselId, int? voyageId, int? partnerId, int? goodId, bool onlyInStock
+ DateTime startDate, DateTime endDate, String keyword, int? warehouseId, int? vesselId, int? voyageId, int? partnerId, int? goodId, bool onlyInStock
 });
 
 
@@ -280,11 +282,12 @@ class __$InventoryFilterCopyWithImpl<$Res>
 
 /// Create a copy of InventoryFilter
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? startDate = null,Object? endDate = null,Object? warehouseId = freezed,Object? vesselId = freezed,Object? voyageId = freezed,Object? partnerId = freezed,Object? goodId = freezed,Object? onlyInStock = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? startDate = null,Object? endDate = null,Object? keyword = null,Object? warehouseId = freezed,Object? vesselId = freezed,Object? voyageId = freezed,Object? partnerId = freezed,Object? goodId = freezed,Object? onlyInStock = null,}) {
   return _then(_InventoryFilter(
 startDate: null == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as DateTime,endDate: null == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
-as DateTime,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
+as DateTime,keyword: null == keyword ? _self.keyword : keyword // ignore: cast_nullable_to_non_nullable
+as String,warehouseId: freezed == warehouseId ? _self.warehouseId : warehouseId // ignore: cast_nullable_to_non_nullable
 as int?,vesselId: freezed == vesselId ? _self.vesselId : vesselId // ignore: cast_nullable_to_non_nullable
 as int?,voyageId: freezed == voyageId ? _self.voyageId : voyageId // ignore: cast_nullable_to_non_nullable
 as int?,partnerId: freezed == partnerId ? _self.partnerId : partnerId // ignore: cast_nullable_to_non_nullable
@@ -570,7 +573,7 @@ as bool,
 /// @nodoc
 mixin _$InventoryRow {
 
- String get warehouseName; String get vesselVoyageNo; String get partnerName; String get goodName; String get goodQualityName; double get beginningBalance; double get importWeight; double get exportWeight; double get adjustment; double get stockTransfer; double get endingBalance; bool get isSubtotal; bool get isTotal;
+ String get warehouseName; String get vesselVoyageNo; int? get partnerId; String get partnerName; String get goodName; String get goodQualityName; double get beginningBalance; double get importWeight; double get exportWeight; double get adjustment; double get stockTransfer; double get endingBalance; bool get isSubtotal; bool get isTotal;
 /// Create a copy of InventoryRow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -582,20 +585,20 @@ $InventoryRowCopyWith<InventoryRow> get copyWith => _$InventoryRowCopyWithImpl<I
 @override
 bool operator ==(Object other) {
   final _this = this as InventoryRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InventoryRow&&(identical(other.warehouseName, _this.warehouseName) || other.warehouseName == _this.warehouseName)&&(identical(other.vesselVoyageNo, _this.vesselVoyageNo) || other.vesselVoyageNo == _this.vesselVoyageNo)&&(identical(other.partnerName, _this.partnerName) || other.partnerName == _this.partnerName)&&(identical(other.goodName, _this.goodName) || other.goodName == _this.goodName)&&(identical(other.goodQualityName, _this.goodQualityName) || other.goodQualityName == _this.goodQualityName)&&(identical(other.beginningBalance, _this.beginningBalance) || other.beginningBalance == _this.beginningBalance)&&(identical(other.importWeight, _this.importWeight) || other.importWeight == _this.importWeight)&&(identical(other.exportWeight, _this.exportWeight) || other.exportWeight == _this.exportWeight)&&(identical(other.adjustment, _this.adjustment) || other.adjustment == _this.adjustment)&&(identical(other.stockTransfer, _this.stockTransfer) || other.stockTransfer == _this.stockTransfer)&&(identical(other.endingBalance, _this.endingBalance) || other.endingBalance == _this.endingBalance)&&(identical(other.isSubtotal, _this.isSubtotal) || other.isSubtotal == _this.isSubtotal)&&(identical(other.isTotal, _this.isTotal) || other.isTotal == _this.isTotal));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InventoryRow&&(identical(other.warehouseName, _this.warehouseName) || other.warehouseName == _this.warehouseName)&&(identical(other.vesselVoyageNo, _this.vesselVoyageNo) || other.vesselVoyageNo == _this.vesselVoyageNo)&&(identical(other.partnerId, _this.partnerId) || other.partnerId == _this.partnerId)&&(identical(other.partnerName, _this.partnerName) || other.partnerName == _this.partnerName)&&(identical(other.goodName, _this.goodName) || other.goodName == _this.goodName)&&(identical(other.goodQualityName, _this.goodQualityName) || other.goodQualityName == _this.goodQualityName)&&(identical(other.beginningBalance, _this.beginningBalance) || other.beginningBalance == _this.beginningBalance)&&(identical(other.importWeight, _this.importWeight) || other.importWeight == _this.importWeight)&&(identical(other.exportWeight, _this.exportWeight) || other.exportWeight == _this.exportWeight)&&(identical(other.adjustment, _this.adjustment) || other.adjustment == _this.adjustment)&&(identical(other.stockTransfer, _this.stockTransfer) || other.stockTransfer == _this.stockTransfer)&&(identical(other.endingBalance, _this.endingBalance) || other.endingBalance == _this.endingBalance)&&(identical(other.isSubtotal, _this.isSubtotal) || other.isSubtotal == _this.isSubtotal)&&(identical(other.isTotal, _this.isTotal) || other.isTotal == _this.isTotal));
 }
 
 
 @override
 int get hashCode {
   final _this = this as InventoryRow;
-  return Object.hash(runtimeType,_this.warehouseName,_this.vesselVoyageNo,_this.partnerName,_this.goodName,_this.goodQualityName,_this.beginningBalance,_this.importWeight,_this.exportWeight,_this.adjustment,_this.stockTransfer,_this.endingBalance,_this.isSubtotal,_this.isTotal);
+  return Object.hash(runtimeType,_this.warehouseName,_this.vesselVoyageNo,_this.partnerId,_this.partnerName,_this.goodName,_this.goodQualityName,_this.beginningBalance,_this.importWeight,_this.exportWeight,_this.adjustment,_this.stockTransfer,_this.endingBalance,_this.isSubtotal,_this.isTotal);
 }
 
 @override
 String toString() {
   final _this = this as InventoryRow;
-  return 'InventoryRow(warehouseName: ${_this.warehouseName}, vesselVoyageNo: ${_this.vesselVoyageNo}, partnerName: ${_this.partnerName}, goodName: ${_this.goodName}, goodQualityName: ${_this.goodQualityName}, beginningBalance: ${_this.beginningBalance}, importWeight: ${_this.importWeight}, exportWeight: ${_this.exportWeight}, adjustment: ${_this.adjustment}, stockTransfer: ${_this.stockTransfer}, endingBalance: ${_this.endingBalance}, isSubtotal: ${_this.isSubtotal}, isTotal: ${_this.isTotal})';
+  return 'InventoryRow(warehouseName: ${_this.warehouseName}, vesselVoyageNo: ${_this.vesselVoyageNo}, partnerId: ${_this.partnerId}, partnerName: ${_this.partnerName}, goodName: ${_this.goodName}, goodQualityName: ${_this.goodQualityName}, beginningBalance: ${_this.beginningBalance}, importWeight: ${_this.importWeight}, exportWeight: ${_this.exportWeight}, adjustment: ${_this.adjustment}, stockTransfer: ${_this.stockTransfer}, endingBalance: ${_this.endingBalance}, isSubtotal: ${_this.isSubtotal}, isTotal: ${_this.isTotal})';
 }
 
 
@@ -606,7 +609,7 @@ abstract mixin class $InventoryRowCopyWith<$Res>  {
   factory $InventoryRowCopyWith(InventoryRow value, $Res Function(InventoryRow) _then) = _$InventoryRowCopyWithImpl;
 @useResult
 $Res call({
- String warehouseName, String vesselVoyageNo, String partnerName, String goodName, String goodQualityName, double beginningBalance, double importWeight, double exportWeight, double adjustment, double stockTransfer, double endingBalance, bool isSubtotal, bool isTotal
+ String warehouseName, String vesselVoyageNo, int? partnerId, String partnerName, String goodName, String goodQualityName, double beginningBalance, double importWeight, double exportWeight, double adjustment, double stockTransfer, double endingBalance, bool isSubtotal, bool isTotal
 });
 
 
@@ -623,11 +626,12 @@ class _$InventoryRowCopyWithImpl<$Res>
 
 /// Create a copy of InventoryRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? warehouseName = null,Object? vesselVoyageNo = null,Object? partnerName = null,Object? goodName = null,Object? goodQualityName = null,Object? beginningBalance = null,Object? importWeight = null,Object? exportWeight = null,Object? adjustment = null,Object? stockTransfer = null,Object? endingBalance = null,Object? isSubtotal = null,Object? isTotal = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? warehouseName = null,Object? vesselVoyageNo = null,Object? partnerId = freezed,Object? partnerName = null,Object? goodName = null,Object? goodQualityName = null,Object? beginningBalance = null,Object? importWeight = null,Object? exportWeight = null,Object? adjustment = null,Object? stockTransfer = null,Object? endingBalance = null,Object? isSubtotal = null,Object? isTotal = null,}) {
   return _then(InventoryRow(
 warehouseName: null == warehouseName ? _self.warehouseName : warehouseName // ignore: cast_nullable_to_non_nullable
 as String,vesselVoyageNo: null == vesselVoyageNo ? _self.vesselVoyageNo : vesselVoyageNo // ignore: cast_nullable_to_non_nullable
-as String,partnerName: null == partnerName ? _self.partnerName : partnerName // ignore: cast_nullable_to_non_nullable
+as String,partnerId: freezed == partnerId ? _self.partnerId : partnerId // ignore: cast_nullable_to_non_nullable
+as int?,partnerName: null == partnerName ? _self.partnerName : partnerName // ignore: cast_nullable_to_non_nullable
 as String,goodName: null == goodName ? _self.goodName : goodName // ignore: cast_nullable_to_non_nullable
 as String,goodQualityName: null == goodQualityName ? _self.goodQualityName : goodQualityName // ignore: cast_nullable_to_non_nullable
 as String,beginningBalance: null == beginningBalance ? _self.beginningBalance : beginningBalance // ignore: cast_nullable_to_non_nullable
@@ -723,10 +727,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String warehouseName,  String vesselVoyageNo,  String partnerName,  String goodName,  String goodQualityName,  double beginningBalance,  double importWeight,  double exportWeight,  double adjustment,  double stockTransfer,  double endingBalance,  bool isSubtotal,  bool isTotal)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String warehouseName,  String vesselVoyageNo,  int? partnerId,  String partnerName,  String goodName,  String goodQualityName,  double beginningBalance,  double importWeight,  double exportWeight,  double adjustment,  double stockTransfer,  double endingBalance,  bool isSubtotal,  bool isTotal)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _InventoryRow() when $default != null:
-return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerName,_that.goodName,_that.goodQualityName,_that.beginningBalance,_that.importWeight,_that.exportWeight,_that.adjustment,_that.stockTransfer,_that.endingBalance,_that.isSubtotal,_that.isTotal);case _:
+return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerId,_that.partnerName,_that.goodName,_that.goodQualityName,_that.beginningBalance,_that.importWeight,_that.exportWeight,_that.adjustment,_that.stockTransfer,_that.endingBalance,_that.isSubtotal,_that.isTotal);case _:
   return orElse();
 
 }
@@ -744,10 +748,10 @@ return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String warehouseName,  String vesselVoyageNo,  String partnerName,  String goodName,  String goodQualityName,  double beginningBalance,  double importWeight,  double exportWeight,  double adjustment,  double stockTransfer,  double endingBalance,  bool isSubtotal,  bool isTotal)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String warehouseName,  String vesselVoyageNo,  int? partnerId,  String partnerName,  String goodName,  String goodQualityName,  double beginningBalance,  double importWeight,  double exportWeight,  double adjustment,  double stockTransfer,  double endingBalance,  bool isSubtotal,  bool isTotal)  $default,) {final _that = this;
 switch (_that) {
 case _InventoryRow():
-return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerName,_that.goodName,_that.goodQualityName,_that.beginningBalance,_that.importWeight,_that.exportWeight,_that.adjustment,_that.stockTransfer,_that.endingBalance,_that.isSubtotal,_that.isTotal);case _:
+return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerId,_that.partnerName,_that.goodName,_that.goodQualityName,_that.beginningBalance,_that.importWeight,_that.exportWeight,_that.adjustment,_that.stockTransfer,_that.endingBalance,_that.isSubtotal,_that.isTotal);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -764,10 +768,10 @@ return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerName,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String warehouseName,  String vesselVoyageNo,  String partnerName,  String goodName,  String goodQualityName,  double beginningBalance,  double importWeight,  double exportWeight,  double adjustment,  double stockTransfer,  double endingBalance,  bool isSubtotal,  bool isTotal)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String warehouseName,  String vesselVoyageNo,  int? partnerId,  String partnerName,  String goodName,  String goodQualityName,  double beginningBalance,  double importWeight,  double exportWeight,  double adjustment,  double stockTransfer,  double endingBalance,  bool isSubtotal,  bool isTotal)?  $default,) {final _that = this;
 switch (_that) {
 case _InventoryRow() when $default != null:
-return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerName,_that.goodName,_that.goodQualityName,_that.beginningBalance,_that.importWeight,_that.exportWeight,_that.adjustment,_that.stockTransfer,_that.endingBalance,_that.isSubtotal,_that.isTotal);case _:
+return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerId,_that.partnerName,_that.goodName,_that.goodQualityName,_that.beginningBalance,_that.importWeight,_that.exportWeight,_that.adjustment,_that.stockTransfer,_that.endingBalance,_that.isSubtotal,_that.isTotal);case _:
   return null;
 
 }
@@ -779,11 +783,12 @@ return $default(_that.warehouseName,_that.vesselVoyageNo,_that.partnerName,_that
 
 
 class _InventoryRow extends InventoryRow {
-  const _InventoryRow({required this.warehouseName, required this.vesselVoyageNo, required this.partnerName, required this.goodName, required this.goodQualityName, required this.beginningBalance, required this.importWeight, required this.exportWeight, required this.adjustment, required this.stockTransfer, required this.endingBalance, this.isSubtotal = false, this.isTotal = false}): super._();
+  const _InventoryRow({required this.warehouseName, required this.vesselVoyageNo, this.partnerId, required this.partnerName, required this.goodName, required this.goodQualityName, required this.beginningBalance, required this.importWeight, required this.exportWeight, required this.adjustment, required this.stockTransfer, required this.endingBalance, this.isSubtotal = false, this.isTotal = false}): super._();
   
 
 @override final  String warehouseName;
 @override final  String vesselVoyageNo;
+@override final  int? partnerId;
 @override final  String partnerName;
 @override final  String goodName;
 @override final  String goodQualityName;
@@ -806,18 +811,18 @@ _$InventoryRowCopyWith<_InventoryRow> get copyWith => __$InventoryRowCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _InventoryRow&&(identical(other.warehouseName, warehouseName) || other.warehouseName == warehouseName)&&(identical(other.vesselVoyageNo, vesselVoyageNo) || other.vesselVoyageNo == vesselVoyageNo)&&(identical(other.partnerName, partnerName) || other.partnerName == partnerName)&&(identical(other.goodName, goodName) || other.goodName == goodName)&&(identical(other.goodQualityName, goodQualityName) || other.goodQualityName == goodQualityName)&&(identical(other.beginningBalance, beginningBalance) || other.beginningBalance == beginningBalance)&&(identical(other.importWeight, importWeight) || other.importWeight == importWeight)&&(identical(other.exportWeight, exportWeight) || other.exportWeight == exportWeight)&&(identical(other.adjustment, adjustment) || other.adjustment == adjustment)&&(identical(other.stockTransfer, stockTransfer) || other.stockTransfer == stockTransfer)&&(identical(other.endingBalance, endingBalance) || other.endingBalance == endingBalance)&&(identical(other.isSubtotal, isSubtotal) || other.isSubtotal == isSubtotal)&&(identical(other.isTotal, isTotal) || other.isTotal == isTotal));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _InventoryRow&&(identical(other.warehouseName, warehouseName) || other.warehouseName == warehouseName)&&(identical(other.vesselVoyageNo, vesselVoyageNo) || other.vesselVoyageNo == vesselVoyageNo)&&(identical(other.partnerId, partnerId) || other.partnerId == partnerId)&&(identical(other.partnerName, partnerName) || other.partnerName == partnerName)&&(identical(other.goodName, goodName) || other.goodName == goodName)&&(identical(other.goodQualityName, goodQualityName) || other.goodQualityName == goodQualityName)&&(identical(other.beginningBalance, beginningBalance) || other.beginningBalance == beginningBalance)&&(identical(other.importWeight, importWeight) || other.importWeight == importWeight)&&(identical(other.exportWeight, exportWeight) || other.exportWeight == exportWeight)&&(identical(other.adjustment, adjustment) || other.adjustment == adjustment)&&(identical(other.stockTransfer, stockTransfer) || other.stockTransfer == stockTransfer)&&(identical(other.endingBalance, endingBalance) || other.endingBalance == endingBalance)&&(identical(other.isSubtotal, isSubtotal) || other.isSubtotal == isSubtotal)&&(identical(other.isTotal, isTotal) || other.isTotal == isTotal));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,warehouseName,vesselVoyageNo,partnerName,goodName,goodQualityName,beginningBalance,importWeight,exportWeight,adjustment,stockTransfer,endingBalance,isSubtotal,isTotal);
+    return Object.hash(runtimeType,warehouseName,vesselVoyageNo,partnerId,partnerName,goodName,goodQualityName,beginningBalance,importWeight,exportWeight,adjustment,stockTransfer,endingBalance,isSubtotal,isTotal);
 }
 
 @override
 String toString() {
-    return 'InventoryRow(warehouseName: $warehouseName, vesselVoyageNo: $vesselVoyageNo, partnerName: $partnerName, goodName: $goodName, goodQualityName: $goodQualityName, beginningBalance: $beginningBalance, importWeight: $importWeight, exportWeight: $exportWeight, adjustment: $adjustment, stockTransfer: $stockTransfer, endingBalance: $endingBalance, isSubtotal: $isSubtotal, isTotal: $isTotal)';
+    return 'InventoryRow(warehouseName: $warehouseName, vesselVoyageNo: $vesselVoyageNo, partnerId: $partnerId, partnerName: $partnerName, goodName: $goodName, goodQualityName: $goodQualityName, beginningBalance: $beginningBalance, importWeight: $importWeight, exportWeight: $exportWeight, adjustment: $adjustment, stockTransfer: $stockTransfer, endingBalance: $endingBalance, isSubtotal: $isSubtotal, isTotal: $isTotal)';
 }
 
 
@@ -828,7 +833,7 @@ abstract mixin class _$InventoryRowCopyWith<$Res> implements $InventoryRowCopyWi
   factory _$InventoryRowCopyWith(_InventoryRow value, $Res Function(_InventoryRow) _then) = __$InventoryRowCopyWithImpl;
 @override @useResult
 $Res call({
- String warehouseName, String vesselVoyageNo, String partnerName, String goodName, String goodQualityName, double beginningBalance, double importWeight, double exportWeight, double adjustment, double stockTransfer, double endingBalance, bool isSubtotal, bool isTotal
+ String warehouseName, String vesselVoyageNo, int? partnerId, String partnerName, String goodName, String goodQualityName, double beginningBalance, double importWeight, double exportWeight, double adjustment, double stockTransfer, double endingBalance, bool isSubtotal, bool isTotal
 });
 
 
@@ -845,11 +850,12 @@ class __$InventoryRowCopyWithImpl<$Res>
 
 /// Create a copy of InventoryRow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? warehouseName = null,Object? vesselVoyageNo = null,Object? partnerName = null,Object? goodName = null,Object? goodQualityName = null,Object? beginningBalance = null,Object? importWeight = null,Object? exportWeight = null,Object? adjustment = null,Object? stockTransfer = null,Object? endingBalance = null,Object? isSubtotal = null,Object? isTotal = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? warehouseName = null,Object? vesselVoyageNo = null,Object? partnerId = freezed,Object? partnerName = null,Object? goodName = null,Object? goodQualityName = null,Object? beginningBalance = null,Object? importWeight = null,Object? exportWeight = null,Object? adjustment = null,Object? stockTransfer = null,Object? endingBalance = null,Object? isSubtotal = null,Object? isTotal = null,}) {
   return _then(_InventoryRow(
 warehouseName: null == warehouseName ? _self.warehouseName : warehouseName // ignore: cast_nullable_to_non_nullable
 as String,vesselVoyageNo: null == vesselVoyageNo ? _self.vesselVoyageNo : vesselVoyageNo // ignore: cast_nullable_to_non_nullable
-as String,partnerName: null == partnerName ? _self.partnerName : partnerName // ignore: cast_nullable_to_non_nullable
+as String,partnerId: freezed == partnerId ? _self.partnerId : partnerId // ignore: cast_nullable_to_non_nullable
+as int?,partnerName: null == partnerName ? _self.partnerName : partnerName // ignore: cast_nullable_to_non_nullable
 as String,goodName: null == goodName ? _self.goodName : goodName // ignore: cast_nullable_to_non_nullable
 as String,goodQualityName: null == goodQualityName ? _self.goodQualityName : goodQualityName // ignore: cast_nullable_to_non_nullable
 as String,beginningBalance: null == beginningBalance ? _self.beginningBalance : beginningBalance // ignore: cast_nullable_to_non_nullable

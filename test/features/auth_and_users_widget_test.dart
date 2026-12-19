@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:vosa_admin/app.dart';
-import 'package:vosa_admin/core/notifications/push_notification_service.dart';
 import 'package:vosa_admin/core/security/biometric_service.dart';
 import 'package:vosa_admin/core/storage/prefs_service.dart';
 import 'package:vosa_admin/core/storage/secure_storage_service.dart';
@@ -21,9 +20,6 @@ void main() {
         prefsServiceProvider.overrideWithValue(InMemoryPrefsService()),
         biometricServiceProvider.overrideWithValue(
           FakeBiometricService(supported: false),
-        ),
-        pushNotificationServiceProvider.overrideWithValue(
-          NoopPushNotificationService(),
         ),
       ];
 

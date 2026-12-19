@@ -115,7 +115,7 @@ class UserRepository extends BaseRepository implements IUserRepository
         $user = User::where('transport_schedule_id', $transportScheduleId)->first();
         if ($user) {
             $user->update([
-                'enabled' => false,
+                'enable' => false,
             ]);
             $user->delete();
             return true;

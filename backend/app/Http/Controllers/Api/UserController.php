@@ -106,8 +106,11 @@ class UserController extends ApiController
 
     public function changePassword(Request $requests, int $userId)
     {
+        $requests->validate([
+            'new_password' => 'required|string|min:8|max:255',
+        ]);
         $param = [
-            'old_password' => $requests['old_password'],
+            'old_password' => $requests['old_password'] ?? '',
             'new_password' => $requests['new_password'],
         ];
         return $this->getResponseHandler()->send($this->userService->changePassword($userId, $param));

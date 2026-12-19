@@ -16,7 +16,9 @@ void main() {
       expect(VosaValidators.username('admin_qn.01'), isNull);
     });
 
-    test('validates strong password complexity', () {
+    test('enforces synchronized 8-char minimum on login and strong passwords', () {
+      expect(VosaValidators.loginPassword('1234567'), isNotNull);
+      expect(VosaValidators.loginPassword('12345678'), isNull);
       expect(VosaValidators.strongPassword('short1!'), isNotNull);
       expect(VosaValidators.strongPassword('lowercase1!'), isNotNull);
       expect(VosaValidators.strongPassword('UPPERCASE1!'), isNotNull);
@@ -79,6 +81,17 @@ void main() {
     test('formats legacy Carbon minute datetime string', () {
       final dt = DateTime(2026, 11, 20, 9, 5);
       expect(VosaFormatters.formatApiMinute(dt), '2026-11-20 09:05');
+    });
+
+    test('uses unified vi_VN dot-thousands and comma-decimals across weights, percentages, and chart axis', () {
+      expect(VosaFormatters.formatKg(645046), '645.046 kg');
+      expect(VosaFormatters.formatKg(249896.74), '249.896,74 kg');
+      expect(VosaFormatters.formatTonsFromKg(360157, withUnit: true), '360,157 tấn');
+      expect(VosaFormatters.formatPercent(902.1), '902,1%');
+      expect(VosaFormatters.formatPercent(32488.5), '32.488,5%');
+      expect(VosaFormatters.formatPercent(75, decimals: 0), '75%');
+      expect(VosaFormatters.formatCompactTonsAxis(1500), '1,5k');
+      expect(VosaFormatters.formatCompactTonsAxis(2.5), '2,5');
     });
   });
 }

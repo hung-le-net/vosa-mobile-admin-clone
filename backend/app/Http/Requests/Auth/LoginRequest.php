@@ -36,7 +36,7 @@ class LoginRequest extends BaseRequest
     {
         return [
             'username' => ['required', 'string'],
-            'password' => ['required', 'min:6'],
+            'password' => ['required', 'min:8'],
         ];
     }
 }

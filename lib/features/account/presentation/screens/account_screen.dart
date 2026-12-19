@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/in_app_notification_bell.dart';
+import '../../../../core/widgets/orientation_toggle_button.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/badges.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -20,7 +22,13 @@ class AccountScreen extends ConsumerWidget {
     final user = auth.user;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.accountTitle)),
+      appBar: AppBar(
+        leading: const OrientationToggleButton(),
+        title: Text(strings.accountTitle),
+        actions: const [
+          InAppNotificationBell(),
+        ],
+      ),
       body: user == null
           ? const SizedBox.shrink()
           : ListView(

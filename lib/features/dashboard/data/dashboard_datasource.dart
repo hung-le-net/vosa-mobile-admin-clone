@@ -1,194 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/app_env.dart';
 import '../../../core/network/api_envelope.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/network/shared_snapshot_cache.dart';
 import '../../../core/utils/formatters.dart';
 import '../domain/dashboard_models.dart';
 
 abstract class DashboardDataSource {
   Future<DashboardData> fetchDashboard(DashboardPeriod period);
-}
-
-class MockDashboardDataSource implements DashboardDataSource {
-  @override
-  Future<DashboardData> fetchDashboard(DashboardPeriod period) async {
-    await Future<void>.delayed(const Duration(milliseconds: 280));
-
-    final summary = switch (period) {
-      DashboardPeriod.today => const DashboardSummary(
-          totalImportKg: 4825600,
-          totalExportKg: 3190450,
-          activeImportPlans: 4,
-          activeExportPlans: 3,
-          activeVessels: 3,
-          completedTrucksToday: 148,
-          plannedImportKg: 6500000,
-          plannedExportKg: 4200000,
-        ),
-      DashboardPeriod.last7Days => const DashboardSummary(
-          totalImportKg: 28450000,
-          totalExportKg: 21340800,
-          activeImportPlans: 4,
-          activeExportPlans: 3,
-          activeVessels: 6,
-          completedTrucksToday: 964,
-          plannedImportKg: 35000000,
-          plannedExportKg: 26000000,
-        ),
-      DashboardPeriod.thisMonth => const DashboardSummary(
-          totalImportKg: 94120500,
-          totalExportKg: 78640200,
-          activeImportPlans: 4,
-          activeExportPlans: 3,
-          activeVessels: 12,
-          completedTrucksToday: 3420,
-          plannedImportKg: 110000000,
-          plannedExportKg: 92000000,
-        ),
-    };
-
-    final now = DateTime.now();
-    final plans = [
-      ActivePlan(
-        id: 101,
-        orderCode: 'LGN-2026-1108',
-        vesselName: 'MV PACIFIC HARMONY',
-        voyageNo: 'V.2611A',
-        partnerName: 'Công ty CP Thức ăn Chăn nuôi C.P.',
-        warehouseName: 'Kho Cái Lân 1',
-        direction: PlanDirection.exportPlan,
-        weighedKg: 2145000,
-        plannedKg: 2000000,
-        overloadKg: 2100000,
-        deviationWarningKg: 100000,
-        updatedAt: now.subtract(const Duration(minutes: 6)),
-      ),
-      ActivePlan(
-        id: 102,
-        orderCode: 'LGN-2026-1112',
-        vesselName: 'MV OCEAN STAR',
-        voyageNo: 'V.2611B',
-        partnerName: 'Tập đoàn Hòa Phát',
-        warehouseName: 'Kho Cái Lân 2',
-        direction: PlanDirection.importPlan,
-        weighedKg: 3850000,
-        plannedKg: 5000000,
-        updatedAt: now.subtract(const Duration(minutes: 18)),
-      ),
-      ActivePlan(
-        id: 103,
-        orderCode: 'LGN-2026-1115',
-        vesselName: 'MV GOLDEN DRAGON',
-        voyageNo: 'V.2611C',
-        partnerName: 'Công ty TNHH Cargill VN',
-        warehouseName: 'Kho Bãi Cháy',
-        direction: PlanDirection.importPlan,
-        weighedKg: 1620000,
-        plannedKg: 3000000,
-        updatedAt: now.subtract(const Duration(minutes: 42)),
-      ),
-      ActivePlan(
-        id: 104,
-        orderCode: 'LGN-2026-1118',
-        vesselName: 'MV PACIFIC HARMONY',
-        voyageNo: 'V.2611A',
-        partnerName: 'Công ty CP Dabaco',
-        warehouseName: 'Kho Cái Lân 1',
-        direction: PlanDirection.exportPlan,
-        weighedKg: 1180000,
-        plannedKg: 1500000,
-        overloadKg: 1575000,
-        deviationWarningKg: 50000,
-        updatedAt: now.subtract(const Duration(hours: 2)),
-      ),
-    ];
-
-    final alerts = [
-      OperationalAlert(
-        id: 'al_overload_101',
-        severity: AlertSeverity.high,
-        type: AlertType.overload,
-        title: 'Xuất vượt trọng lượng cho phép (LGN-2026-1108)',
-        description:
-            'Đã cân 2.145 tấn / Kế hoạch 2.000 tấn (vượt ngưỡng cho phép 2.100 tấn).',
-        referenceCode: 'LGN-2026-1108',
-        warehouseName: 'Kho Cái Lân 1',
-        createdAt: now.subtract(const Duration(minutes: 6)),
-      ),
-      OperationalAlert(
-        id: 'al_neg_stock_1',
-        severity: AlertSeverity.high,
-        type: AlertType.negativeStock,
-        title: 'Phát hiện tồn kho âm: Khô đậu tương Argentina',
-        description:
-            'Tồn cuối kỳ tại Kho Cái Lân 3 đang là -12.450 kg. Cần đối soát phiếu cân.',
-        referenceCode: 'MV OCEAN STAR / V.2611B',
-        warehouseName: 'Kho Cái Lân 3',
-        createdAt: now.subtract(const Duration(minutes: 25)),
-      ),
-      OperationalAlert(
-        id: 'al_warn_104',
-        severity: AlertSeverity.medium,
-        type: AlertType.overload,
-        title: 'Gần chạm ngưỡng cảnh báo xuất (LGN-2026-1118)',
-        description:
-            'Sản lượng đã cân đạt 78.7% kế hoạch tại Kho Cái Lân 1.',
-        referenceCode: 'LGN-2026-1118',
-        warehouseName: 'Kho Cái Lân 1',
-        createdAt: now.subtract(const Duration(hours: 1)),
-      ),
-    ];
-
-    return DashboardData(
-      summary: summary,
-      activePlans: plans,
-      alerts: alerts,
-      volumeSeries: _buildMockSeries(period, now),
-    );
-  }
-
-  static List<DashboardVolumePoint> _buildMockSeries(
-    DashboardPeriod period,
-    DateTime now,
-  ) {
-    final today = DateTime(now.year, now.month, now.day);
-    if (period == DashboardPeriod.today) return const [];
-
-    final startDay = period == DashboardPeriod.last7Days
-        ? today.subtract(const Duration(days: 6))
-        : DateTime(today.year, today.month, 1);
-
-    final totalDays = today.difference(startDay).inDays + 1;
-    const importWeights = <double>[
-      3250000,
-      4180000,
-      2890000,
-      4950000,
-      3740000,
-      5120000,
-      4320000,
-    ];
-    const exportWeights = <double>[
-      2410000,
-      3050000,
-      3480000,
-      2760000,
-      3890000,
-      3150000,
-      2600800,
-    ];
-
-    return List.generate(totalDays, (i) {
-      final date = startDay.add(Duration(days: i));
-      return DashboardVolumePoint(
-        date: date,
-        importKg: importWeights[i % importWeights.length],
-        exportKg: exportWeights[i % exportWeights.length],
-      );
-    });
-  }
 }
 
 class LegacyDashboardDataSource implements DashboardDataSource {
@@ -199,33 +19,17 @@ class LegacyDashboardDataSource implements DashboardDataSource {
   @override
   Future<DashboardData> fetchDashboard(DashboardPeriod period) async {
     try {
+      final cache = SharedSnapshotCache.forDio(_dio);
       final range = _periodRange(period);
-      final summaryFuture = _dio.get<dynamic>('/warehouse-dashboard');
-      final plansFuture = _dio.post<dynamic>(
-        '/w-transport-order/search',
-        data: {
-          'state': 1,
-          'pagination': {'page': 1, 'per_page': 50},
-        },
-      );
+      final summaryFuture = cache.fetchWarehouseSummary(_dio);
+      final plansFuture = cache.fetchActivePlans(_dio);
       final slipsFuture = _dio.post<dynamic>(
         '/warehouse-weighing-slip/search',
         data: {
-          'pagination': {'page': 1, 'per_page': 200},
+          'pagination': {'page': 1, 'per_page': 50},
           'time_range': [
             VosaFormatters.formatApiMinute(range.$1),
             VosaFormatters.formatApiMinute(range.$2),
-          ],
-        },
-      );
-      final statusFuture = _dio.post<dynamic>(
-        '/warehouse-report/warehouse-status',
-        data: {
-          'time_range': [
-            VosaFormatters.formatApiMinute(
-              DateTime.now().subtract(const Duration(days: 30)),
-            ),
-            VosaFormatters.formatApiMinute(DateTime.now()),
           ],
         },
       );
@@ -234,7 +38,6 @@ class LegacyDashboardDataSource implements DashboardDataSource {
         summaryFuture,
         plansFuture,
         slipsFuture,
-        statusFuture,
       ]);
 
       final dashMap = ApiEnvelopeParser.parse<Map<String, dynamic>>(
@@ -248,7 +51,7 @@ class LegacyDashboardDataSource implements DashboardDataSource {
           final list = payload is List ? payload : const [];
           return list
               .whereType<Map>()
-              .map((m) => _mapLegacyPlan(Map<String, dynamic>.from(m)))
+              .map((m) => mapLegacyPlan(Map<String, dynamic>.from(m)))
               .toList();
         },
       ).data
@@ -260,45 +63,12 @@ class LegacyDashboardDataSource implements DashboardDataSource {
       final slipsParsed = ApiEnvelopeParser.parse<List<dynamic>>(
         responses[2].data,
         (payload) => payload is List ? payload : const [],
-        limit: 200,
+        limit: 50,
       );
       final allSlips = <dynamic>[...slipsParsed.data];
-      final totalPages = slipsParsed.meta?.totalPages ?? 1;
-      if (period != DashboardPeriod.today && totalPages > 1) {
-        final maxExtraPage = totalPages > 5 ? 5 : totalPages;
-        final extraResponses = await Future.wait(
-          List.generate(
-            maxExtraPage - 1,
-            (index) => _dio.post<dynamic>(
-              '/warehouse-weighing-slip/search',
-              data: {
-                'pagination': {'page': index + 2, 'per_page': 200},
-                'time_range': [
-                  VosaFormatters.formatApiMinute(range.$1),
-                  VosaFormatters.formatApiMinute(range.$2),
-                ],
-              },
-            ),
-          ),
-        );
-        for (final extraRes in extraResponses) {
-          final parsedPage = ApiEnvelopeParser.parse<List<dynamic>>(
-            extraRes.data,
-            (payload) => payload is List ? payload : const [],
-            currentPage: 2,
-            limit: 200,
-          );
-          allSlips.addAll(parsedPage.data);
-        }
-      }
 
       final trucksCount =
           slipsParsed.meta?.totalItems ?? allSlips.length;
-
-      final statusMap = ApiEnvelopeParser.parse<Map<String, dynamic>>(
-        responses[3].data,
-        (payload) => Map<String, dynamic>.from(payload as Map),
-      ).data;
 
       final uniqueVessels = plans
           .map((p) => p.vesselName)
@@ -306,9 +76,16 @@ class LegacyDashboardDataSource implements DashboardDataSource {
           .toSet()
           .length;
 
+      final aggregated = _aggregateSlipsVolume(
+        period: period,
+        range: range,
+        rawSlips: allSlips,
+        plans: plans,
+      );
+
       final summary = DashboardSummary(
-        totalImportKg: _toDouble(dashMap['totalImportedNetWeight']),
-        totalExportKg: _toDouble(dashMap['totalExportedNetWeight']),
+        totalImportKg: aggregated.totalImportKg,
+        totalExportKg: aggregated.totalExportKg,
         activeImportPlans:
             (dashMap['numberOfImportTransportOrder'] as num?)?.toInt() ?? 0,
         activeExportPlans:
@@ -319,18 +96,15 @@ class LegacyDashboardDataSource implements DashboardDataSource {
         plannedExportKg: _toDouble(dashMap['totalWeightExport']),
       );
 
-      final alerts = _synthesizeAlerts(plans, statusMap);
-      final volumeSeries = _buildDailyVolumeSeries(
-        period: period,
-        range: range,
-        rawSlips: allSlips,
-        plans: plans,
-      );
+      // Negative-stock alerts are populated asynchronously in the background by
+      // InAppNotificationController so Dashboard never blocks on the heavy
+      // `/warehouse-report/warehouse-status` report query.
+      final alerts = synthesizeAlerts(plans, const <String, dynamic>{});
       return DashboardData(
         summary: summary,
         activePlans: plans,
         alerts: alerts,
-        volumeSeries: volumeSeries,
+        volumeSeries: aggregated.series,
       );
     } catch (e) {
       throw mapDioError(e);
@@ -353,18 +127,22 @@ class LegacyDashboardDataSource implements DashboardDataSource {
     };
   }
 
-  static List<DashboardVolumePoint> _buildDailyVolumeSeries({
+  static ({
+    double totalImportKg,
+    double totalExportKg,
+    List<DashboardVolumePoint> series,
+  }) _aggregateSlipsVolume({
     required DashboardPeriod period,
     required (DateTime, DateTime) range,
     required List<dynamic> rawSlips,
     required List<ActivePlan> plans,
   }) {
-    if (period == DashboardPeriod.today) return const [];
-
     final startDay = DateTime(range.$1.year, range.$1.month, range.$1.day);
     final endDay = DateTime(range.$2.year, range.$2.month, range.$2.day);
     final dayCount = endDay.difference(startDay).inDays + 1;
-    if (dayCount <= 0) return const [];
+    if (dayCount <= 0) {
+      return (totalImportKg: 0.0, totalExportKg: 0.0, series: const []);
+    }
 
     final buckets = <DateTime, ({double importKg, double exportKg})>{
       for (var i = 0; i < dayCount; i++)
@@ -373,6 +151,9 @@ class LegacyDashboardDataSource implements DashboardDataSource {
     final planDirections = <int, PlanDirection>{
       for (final p in plans) p.id: p.direction,
     };
+
+    var totalImport = 0.0;
+    var totalExport = 0.0;
 
     for (final item in rawSlips.whereType<Map>()) {
       final slip = Map<String, dynamic>.from(item);
@@ -399,23 +180,41 @@ class LegacyDashboardDataSource implements DashboardDataSource {
           ? dirStr == '2'
           : (orderId != null && planDirections[orderId] == PlanDirection.exportPlan);
 
-      buckets[dayKey] = isExport
-          ? (importKg: current.importKg, exportKg: current.exportKg + weightKg)
-          : (importKg: current.importKg + weightKg, exportKg: current.exportKg);
+      if (isExport) {
+        totalExport += weightKg;
+        buckets[dayKey] = (
+          importKg: current.importKg,
+          exportKg: current.exportKg + weightKg,
+        );
+      } else {
+        totalImport += weightKg;
+        buckets[dayKey] = (
+          importKg: current.importKg + weightKg,
+          exportKg: current.exportKg,
+        );
+      }
     }
 
-    return buckets.entries
-        .map(
-          (e) => DashboardVolumePoint(
-            date: e.key,
-            importKg: e.value.importKg,
-            exportKg: e.value.exportKg,
-          ),
-        )
-        .toList();
+    final series = period == DashboardPeriod.today
+        ? const <DashboardVolumePoint>[]
+        : buckets.entries
+            .map(
+              (e) => DashboardVolumePoint(
+                date: e.key,
+                importKg: e.value.importKg,
+                exportKg: e.value.exportKg,
+              ),
+            )
+            .toList();
+
+    return (
+      totalImportKg: totalImport,
+      totalExportKg: totalExport,
+      series: series,
+    );
   }
 
-  static ActivePlan _mapLegacyPlan(Map<String, dynamic> json) {
+  static ActivePlan mapLegacyPlan(Map<String, dynamic> json) {
     final vesselMap = json['vessel'] is Map ? json['vessel'] as Map : null;
     final wVoyageMap =
         json['wVesselVoyage'] is Map ? json['wVesselVoyage'] as Map : null;
@@ -442,11 +241,28 @@ class LegacyDashboardDataSource implements DashboardDataSource {
       plannedKg: _toDouble(json['total_weight']),
       overloadKg: _toDouble(json['overload_weight']),
       deviationWarningKg: _toDouble(json['deviation_warning_weight']),
-      updatedAt: VosaFormatters.tryParseDate(json['updated_at']),
+      updatedAt: VosaFormatters.tryParseDate(json['updated_at']) ??
+          VosaFormatters.tryParseDate(json['created_at']),
     );
   }
 
-  static List<OperationalAlert> _synthesizeAlerts(
+  static PlanStatusRecord? mapPlanStatusRecord(Map<String, dynamic> json) {
+    final id = (json['id'] as num?)?.toInt();
+    final state = (json['state'] as num?)?.toInt();
+    if (id == null || id <= 0 || state == null) return null;
+    final warehouseMap =
+        json['warehouse'] is Map ? json['warehouse'] as Map : null;
+    return PlanStatusRecord(
+      id: id,
+      orderCode: json['order_code']?.toString() ?? '#$id',
+      state: state,
+      warehouseName: warehouseMap?['name']?.toString() ?? '—',
+      updatedAt: VosaFormatters.tryParseDate(json['updated_at']) ??
+          VosaFormatters.tryParseDate(json['created_at']),
+    );
+  }
+
+  static List<OperationalAlert> synthesizeAlerts(
     List<ActivePlan> plans,
     Map<String, dynamic> statusMap,
   ) {
@@ -470,7 +286,7 @@ class LegacyDashboardDataSource implements DashboardDataSource {
                 'Đã cân ${VosaFormatters.formatKg(p.weighedKg)} / Kế hoạch ${VosaFormatters.formatKg(p.plannedKg)}.',
             referenceCode: p.orderCode,
             warehouseName: p.warehouseName,
-            createdAt: p.updatedAt,
+            createdAt: p.updatedAt ?? DateTime.now(),
           ),
         );
       }
@@ -505,98 +321,8 @@ class LegacyDashboardDataSource implements DashboardDataSource {
       v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0;
 }
 
-class SpecDashboardDataSource implements DashboardDataSource {
-  SpecDashboardDataSource(this._dio);
-
-  final Dio _dio;
-
-  @override
-  Future<DashboardData> fetchDashboard(DashboardPeriod period) async {
-    try {
-      final results = await Future.wait([
-        _dio.get<dynamic>(
-          '/dashboard/summary',
-          queryParameters: {'period': period.apiValue},
-        ),
-        _dio.get<dynamic>('/dashboard/active-plans'),
-        _dio.get<dynamic>('/dashboard/alerts'),
-      ]);
-
-      final sumJson = ApiEnvelopeParser.parse<Map<String, dynamic>>(
-        results[0].data,
-        (payload) => Map<String, dynamic>.from(payload as Map),
-      ).data;
-
-      final summary = DashboardSummary(
-        totalImportKg: _toDouble(sumJson['total_import_kg']),
-        totalExportKg: _toDouble(sumJson['total_export_kg']),
-        activeImportPlans: (sumJson['active_import_plans'] as num?)?.toInt() ?? 0,
-        activeExportPlans: (sumJson['active_export_plans'] as num?)?.toInt() ?? 0,
-        activeVessels: (sumJson['active_vessels'] as num?)?.toInt() ?? 0,
-        completedTrucksToday:
-            (sumJson['completed_trucks_today'] as num?)?.toInt() ?? 0,
-        plannedImportKg: _toDouble(sumJson['planned_import_kg']),
-        plannedExportKg: _toDouble(sumJson['planned_export_kg']),
-      );
-
-      final plans = ApiEnvelopeParser.parse<List<ActivePlan>>(
-        results[1].data,
-        (payload) => (payload as List).whereType<Map>().map((raw) {
-          final j = Map<String, dynamic>.from(raw);
-          return ActivePlan(
-            id: (j['id'] as num?)?.toInt() ?? 0,
-            orderCode: j['order_code']?.toString() ?? '',
-            vesselName: j['vessel_name']?.toString() ?? '',
-            voyageNo: j['voyage_no']?.toString() ?? '',
-            partnerName: j['partner_name']?.toString() ?? '',
-            warehouseName: j['warehouse_name']?.toString() ?? '',
-            direction: j['direction']?.toString().toUpperCase() == 'EXPORT'
-                ? PlanDirection.exportPlan
-                : PlanDirection.importPlan,
-            weighedKg: _toDouble(j['weighed_kg']),
-            plannedKg: _toDouble(j['planned_kg']),
-            updatedAt: VosaFormatters.tryParseDate(j['updated_at']),
-          );
-        }).toList(),
-      ).data;
-
-      final alerts = ApiEnvelopeParser.parse<List<OperationalAlert>>(
-        results[2].data,
-        (payload) => (payload as List).whereType<Map>().map((raw) {
-          final j = Map<String, dynamic>.from(raw);
-          return OperationalAlert(
-            id: j['id']?.toString() ?? '',
-            severity: j['severity']?.toString().toUpperCase() == 'HIGH'
-                ? AlertSeverity.high
-                : AlertSeverity.medium,
-            type: j['type']?.toString().toUpperCase() == 'NEGATIVE_STOCK'
-                ? AlertType.negativeStock
-                : AlertType.overload,
-            title: j['title']?.toString() ?? '',
-            description: j['description']?.toString() ?? '',
-            referenceCode: j['reference_code']?.toString() ?? '',
-            warehouseName: j['warehouse_name']?.toString() ?? '',
-            createdAt: VosaFormatters.tryParseDate(j['created_at']),
-          );
-        }).toList(),
-      ).data;
-
-      return DashboardData(summary: summary, activePlans: plans, alerts: alerts);
-    } catch (e) {
-      throw mapDioError(e);
-    }
-  }
-
-  static double _toDouble(dynamic v) =>
-      v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0;
-}
-
 final dashboardDataSourceProvider = Provider<DashboardDataSource>((ref) {
   final dio = ref.watch(dioProvider);
-  return switch (AppEnv.apiMode) {
-    ApiMode.mock => MockDashboardDataSource(),
-    ApiMode.legacy => LegacyDashboardDataSource(dio),
-    ApiMode.spec => SpecDashboardDataSource(dio),
-  };
+  return LegacyDashboardDataSource(dio);
 });
 

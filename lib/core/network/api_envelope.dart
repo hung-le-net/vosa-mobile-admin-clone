@@ -176,7 +176,8 @@ class ApiEnvelopeParser {
 
   static ApiErrorType _mapCodeToType(String? code) {
     return switch (code?.toUpperCase()) {
-      'UNAUTHORIZED' || 'ERR_INVALID_CREDENTIALS' => ApiErrorType.unauthorized,
+      'UNAUTHORIZED' || 'ERR_INVALID_CREDENTIALS' || '4005' =>
+        ApiErrorType.unauthorized,
       'FORBIDDEN' => ApiErrorType.forbidden,
       'CONFLICT' || 'USERNAME_EXISTS' => ApiErrorType.conflict,
       'VALIDATION_ERROR' => ApiErrorType.validation,

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 class VosaColors {
   VosaColors._();
 
-  static const Color navy = Color(0xFF0B3D6B);
-  static const Color navyDark = Color(0xFF07294A);
+  static const Color navy = Color(0xFF0068B0); // RGB(0, 104, 176) from app-icon.png
+  static const Color navyDark = Color(0xFF005098); // RGB(0, 80, 152) from app-icon.png
   static const Color teal = Color(0xFF0E7C7B);
   static const Color surface = Color(0xFFF4F7FA);
   static const Color card = Colors.white;
@@ -64,10 +64,14 @@ class AppTheme {
         color: VosaColors.card,
         elevation: 0,
         margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: VosaColors.border),
         ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        clipBehavior: Clip.antiAlias,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -161,10 +165,14 @@ class AppTheme {
         color: VosaColors.darkCard,
         elevation: 0,
         margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: VosaColors.darkBorder),
         ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        clipBehavior: Clip.antiAlias,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

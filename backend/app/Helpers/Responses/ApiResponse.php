@@ -12,6 +12,7 @@ class ApiResponse{
     private string $dataKey = 'message';
     private mixed $resultState = ApiResponseResults::SUCCESS;
     private mixed $pagination = null;
+    private mixed $summary = null;
 
     public function __construct(string $version = '1.0'){
         $this->version = $version;
@@ -75,6 +76,17 @@ class ApiResponse{
     }
 
     /**
+     * Setup optional aggregate summary for search endpoints
+     * @param mixed $summary
+     * @return $this
+     */
+    public function withSummary(mixed $summary): ApiResponse
+    {
+        $this->summary = $summary;
+        return $this;
+    }
+
+    /**
      * @param mixed $data
      * @param string|null $dataKey
      * @return mixed
@@ -95,6 +107,9 @@ class ApiResponse{
         ];
         if (!is_null($this->pagination)){
             $content["data"]["pagination"] = $this->pagination;
+        }
+        if (!is_null($this->summary)){
+            $content["data"]["summary"] = $this->summary;
         }
 
         $status = $this->statusCode?? HttpStatuses::HTTP_OK;

@@ -14,118 +14,24 @@ abstract class WeighingSlipsDataSource {
     required WeighingSlipFilter filter,
   });
 
+  /// Returns aggregate totals across all slips matching [filter], or `null` if unavailable.
+  Future<({double totalNetWeightKg, double totalDifferenceKg})?>
+      fetchSummaryTotals(WeighingSlipFilter filter);
+
+  /// Returns all slips matching [filter] (for grouped list mode), or `null` if unsupported.
+  Future<List<WeighingSlip>?> fetchAllSlips(WeighingSlipFilter filter);
+
   Future<WeighingSlip> fetchSlipDetail(int id);
-}
-
-class MockWeighingSlipsDataSource implements WeighingSlipsDataSource {
-  final List<WeighingSlip> _items = List.generate(32, (i) {
-    final idx = i + 1;
-    final isImport = i % 2 == 0;
-    final gross = 42500.0 + (i * 420);
-    final tare = 14200.0 + (i * 80);
-    final pkgNum = 20.0;
-    final pkgUnit = 2.0;
-    final total = gross - tare;
-    final net = total - (pkgNum * pkgUnit);
-    final delivered = net - (i % 4 == 0 ? 180.0 : -45.0);
-    final now = DateTime.now();
-    final dateIn = now.subtract(Duration(hours: i * 3 + 1, minutes: 24));
-    final dateOut = dateIn.add(Duration(minutes: 14 + (i % 15)));
-
-    return WeighingSlip(
-      id: 500 + idx,
-      slipNumber: 'PC-2026-${(1040 + idx)}',
-      ro: 'RO-QN-${800 + idx}',
-      bol: 'BL-2611-${200 + idx}',
-      declarationNumber: '10654321${100 + idx}',
-      orderCode: isImport ? 'LGN-2026-1112' : 'LGN-2026-1108',
-      vesselName: isImport ? 'MV OCEAN STAR' : 'MV PACIFIC HARMONY',
-      voyageNo: isImport ? 'V.2611B' : 'V.2611A',
-      bargeName: i % 3 == 0 ? 'QN-3218' : null,
-      weighingStationName: 'Cầu cân số ${(i % 2) + 1}',
-      carPlate: '14C-${12000 + idx * 17}',
-      sealNumber: 'SL-${9000 + idx}',
-      driverName: 'Nguyễn Văn Tài $idx',
-      warehouseName: isImport ? 'Kho Cái Lân 2' : 'Kho Cái Lân 1',
-      partnerName: isImport
-          ? 'Tập đoàn Hòa Phát'
-          : 'Công ty CP Thức ăn Chăn nuôi C.P.',
-      goodName: isImport ? 'Than cám 4A' : 'Ngô hạt Nam Mỹ',
-      goodQualityName: isImport ? 'Tiêu chuẩn' : 'Loại 1',
-      direction: isImport ? 1 : 2,
-      inputMode: i % 9 == 0 ? 2 : 1,
-      dateIn: dateIn,
-      dateOut: dateOut,
-      weighingDate: dateOut,
-      grossWeightKg: gross,
-      tareWeightKg: tare,
-      packagingNum: pkgNum,
-      packagingUnitWeightKg: pkgUnit,
-      netWeightKg: net,
-      deliveredKg: delivered,
-    );
-  });
-
-  @override
-  Future<WeighingSlipsPageResult> fetchSlips({
-    required int page,
-    int limit = AppEnv.defaultPageSize,
-    required WeighingSlipFilter filter,
-  }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 220));
-    final q = filter.slipNumber.trim().toLowerCase();
-    final filtered = _items.where((s) {
-      if (q.isNotEmpty && !s.slipNumber.toLowerCase().contains(q)) {
-        return false;
-      }
-      if (filter.direction != null && s.direction != filter.direction) {
-        return false;
-      }
-      if (filter.inputMode != null && s.inputMode != filter.inputMode) {
-        return false;
-      }
-      return true;
-    }).toList();
-
-    final totalNet = filtered.fold<double>(0, (sum, s) => sum + s.netWeightKg);
-    final totalDiff =
-        filtered.fold<double>(0, (sum, s) => sum + s.differenceKg);
-
-    final totalItems = filtered.length;
-    final totalPages = totalItems == 0 ? 1 : (totalItems / limit).ceil();
-    final start = (page - 1) * limit;
-    final end = (start + limit) > totalItems ? totalItems : (start + limit);
-    final pageItems =
-        start >= totalItems ? <WeighingSlip>[] : filtered.sublist(start, end);
-
-    return WeighingSlipsPageResult(
-      items: pageItems,
-      page: page,
-      totalItems: totalItems,
-      totalPages: totalPages,
-      totalNetWeightKg: totalNet,
-      totalDifferenceKg: totalDiff,
-    );
-  }
-
-  @override
-  Future<WeighingSlip> fetchSlipDetail(int id) async {
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    return _items.firstWhere(
-      (s) => s.id == id,
-      orElse: () => throw const ApiException(
-        message: 'Không tìm thấy phiếu cân.',
-        type: ApiErrorType.notFound,
-        statusCode: 404,
-      ),
-    );
-  }
 }
 
 class LegacyWeighingSlipsDataSource implements WeighingSlipsDataSource {
   LegacyWeighingSlipsDataSource(this._dio);
 
   final Dio _dio;
+
+  static const int _summaryBatchSize = 100;
+  static const int _maxSummaryPages = 1;
+  static const int _summaryConcurrency = 2;
 
   @override
   Future<WeighingSlipsPageResult> fetchSlips({
@@ -134,55 +40,202 @@ class LegacyWeighingSlipsDataSource implements WeighingSlipsDataSource {
     required WeighingSlipFilter filter,
   }) async {
     try {
-      final body = <String, dynamic>{
-        'pagination': {'page': page, 'per_page': limit},
-        if (filter.slipNumber.trim().isNotEmpty)
-          'slip_number': filter.slipNumber.trim(),
-        if (filter.planId != null) 'w_transport_order_id': filter.planId,
-        if (filter.warehouseId != null) 'warehouse_id': filter.warehouseId,
-        if (filter.goodId != null) 'good_id': filter.goodId,
-        if (filter.partnerId != null) 'owner_good_id': filter.partnerId,
-        if (filter.direction != null) 'good_direction': filter.direction,
-        if (filter.inputMode != null)
-          'input_mode': filter.inputMode == 2 ? 'manual' : 'automatic',
-        'time_range': [
-          VosaFormatters.formatApiMinute(filter.startDate),
-          VosaFormatters.formatApiMinute(filter.endDate),
-        ],
-      };
-
       final res = await _dio.post<dynamic>(
         '/warehouse-weighing-slip/search',
-        data: body,
+        data: _buildSearchBody(page: page, limit: limit, filter: filter),
       );
       final parsed = ApiEnvelopeParser.parse<List<WeighingSlip>>(
         res.data,
-        (payload) {
-          final list = payload is List ? payload : const [];
-          return list
-              .whereType<Map>()
-              .map((m) => _mapLegacySlip(Map<String, dynamic>.from(m)))
-              .toList();
-        },
+        _parseSlipsPayload,
         currentPage: page,
         limit: limit,
       );
 
       final items = parsed.data;
-      final totalNet = items.fold<double>(0, (s, e) => s + e.netWeightKg);
-      final totalDiff = items.fold<double>(0, (s, e) => s + e.differenceKg);
+      final totalPages = parsed.meta?.totalPages ?? 1;
+      final serverSummary = _extractServerSummary(res.data);
+      final pageSums = _sumSlips(items);
 
       return WeighingSlipsPageResult(
         items: items,
         page: parsed.meta?.page ?? page,
         totalItems: parsed.meta?.totalItems ?? items.length,
-        totalPages: parsed.meta?.totalPages ?? 1,
-        totalNetWeightKg: totalNet,
-        totalDifferenceKg: totalDiff,
+        totalPages: totalPages,
+        totalNetWeightKg:
+            serverSummary?.totalNetWeightKg ?? pageSums.totalNetWeightKg,
+        totalDifferenceKg:
+            serverSummary?.totalDifferenceKg ?? pageSums.totalDifferenceKg,
+        hasAggregateTotals: serverSummary != null || totalPages <= 1,
       );
     } catch (e) {
       throw mapDioError(e);
     }
+  }
+
+  @override
+  Future<({double totalNetWeightKg, double totalDifferenceKg})?>
+      fetchSummaryTotals(WeighingSlipFilter filter) async {
+    try {
+      final firstRes = await _dio.post<dynamic>(
+        '/warehouse-weighing-slip/search',
+        data: _buildSearchBody(
+          page: 1,
+          limit: _summaryBatchSize,
+          filter: filter,
+        ),
+      );
+      final serverSummary = _extractServerSummary(firstRes.data);
+      if (serverSummary != null) {
+        return serverSummary;
+      }
+      final batched = await _fetchRemainingBatched(
+        filter: filter,
+        firstRes: firstRes,
+      );
+      return _sumSlips(batched.items);
+    } catch (e) {
+      throw mapDioError(e);
+    }
+  }
+
+  @override
+  Future<List<WeighingSlip>?> fetchAllSlips(WeighingSlipFilter filter) async {
+    try {
+      final firstRes = await _dio.post<dynamic>(
+        '/warehouse-weighing-slip/search',
+        data: _buildSearchBody(
+          page: 1,
+          limit: _summaryBatchSize,
+          filter: filter,
+        ),
+      );
+      final batched = await _fetchRemainingBatched(
+        filter: filter,
+        firstRes: firstRes,
+      );
+      return batched.items;
+    } catch (e) {
+      throw mapDioError(e);
+    }
+  }
+
+  Future<({
+    List<WeighingSlip> items,
+    ({double totalNetWeightKg, double totalDifferenceKg})? serverSummary,
+  })> _fetchRemainingBatched({
+    required WeighingSlipFilter filter,
+    required Response<dynamic> firstRes,
+  }) async {
+    final serverSummary = _extractServerSummary(firstRes.data);
+    final firstParsed = ApiEnvelopeParser.parse<List<WeighingSlip>>(
+      firstRes.data,
+      _parseSlipsPayload,
+      currentPage: 1,
+      limit: _summaryBatchSize,
+    );
+
+    final allItems = <WeighingSlip>[...firstParsed.data];
+    final totalPages = firstParsed.meta?.totalPages ?? 1;
+    if (totalPages > 1) {
+      final cappedPages =
+          totalPages > _maxSummaryPages ? _maxSummaryPages : totalPages;
+      for (var start = 2; start <= cappedPages; start += _summaryConcurrency) {
+        final end = (start + _summaryConcurrency - 1) > cappedPages
+            ? cappedPages
+            : (start + _summaryConcurrency - 1);
+        final responses = await Future.wait([
+          for (var p = start; p <= end; p++)
+            _dio.post<dynamic>(
+              '/warehouse-weighing-slip/search',
+              data: _buildSearchBody(
+                page: p,
+                limit: _summaryBatchSize,
+                filter: filter,
+              ),
+            ),
+        ]);
+        for (var i = 0; i < responses.length; i++) {
+          final parsedPage = ApiEnvelopeParser.parse<List<WeighingSlip>>(
+            responses[i].data,
+            _parseSlipsPayload,
+            currentPage: start + i,
+            limit: _summaryBatchSize,
+          );
+          allItems.addAll(parsedPage.data);
+        }
+      }
+    }
+
+    return (items: allItems, serverSummary: serverSummary);
+  }
+
+  static Map<String, dynamic> _buildSearchBody({
+    required int page,
+    required int limit,
+    required WeighingSlipFilter filter,
+  }) => <String, dynamic>{
+    'pagination': {'page': page, 'per_page': limit},
+    if (filter.slipNumber.trim().isNotEmpty)
+      'slip_number': filter.slipNumber.trim(),
+    if (filter.carPlate.trim().isNotEmpty) 'car_plate': filter.carPlate.trim(),
+    if (filter.referenceKeyword.trim().isNotEmpty)
+      'keyword': filter.referenceKeyword.trim(),
+    if (filter.planId != null) 'w_transport_order_id': filter.planId,
+    if (filter.warehouseId != null) 'warehouse_id': filter.warehouseId,
+    if (filter.goodId != null) 'good_id': filter.goodId,
+    if (filter.partnerId != null) 'owner_good_id': filter.partnerId,
+    if (filter.direction != null) 'good_direction': filter.direction,
+    if (filter.inputMode != null)
+      'input_mode': filter.inputMode == 2 ? 'manual' : 'automatic',
+    'time_range': [
+      VosaFormatters.formatApiMinute(filter.startDate),
+      VosaFormatters.formatApiMinute(filter.endDate),
+    ],
+  };
+
+  static List<WeighingSlip> _parseSlipsPayload(dynamic payload) {
+    final list = payload is List ? payload : const [];
+    return list
+        .whereType<Map>()
+        .map((m) => _mapLegacySlip(Map<String, dynamic>.from(m)))
+        .toList();
+  }
+
+  static ({double totalNetWeightKg, double totalDifferenceKg}) _sumSlips(
+    List<WeighingSlip> items,
+  ) {
+    var net = 0.0;
+    var diff = 0.0;
+    for (final slip in items) {
+      net += slip.netWeightKg;
+      diff += slip.differenceKg;
+    }
+    return (totalNetWeightKg: net, totalDifferenceKg: diff);
+  }
+
+  static ({double totalNetWeightKg, double totalDifferenceKg})?
+      _extractServerSummary(dynamic raw) {
+    if (raw is! Map) return null;
+    Map? summary;
+    final dataWrap = raw['data'];
+    if (dataWrap is Map && dataWrap['summary'] is Map) {
+      summary = dataWrap['summary'] as Map;
+    } else if (raw['meta'] is Map && (raw['meta'] as Map)['summary'] is Map) {
+      summary = (raw['meta'] as Map)['summary'] as Map;
+    } else if (raw['summary'] is Map) {
+      summary = raw['summary'] as Map;
+    }
+    if (summary == null) return null;
+
+    final rawNet =
+        summary['total_net_weight_kg'] ?? summary['totalNetWeightKg'];
+    final rawDiff =
+        summary['total_difference_kg'] ?? summary['totalDifferenceKg'];
+    if (rawNet == null && rawDiff == null) return null;
+    return (
+      totalNetWeightKg: _toDouble(rawNet),
+      totalDifferenceKg: _toDouble(rawDiff),
+    );
   }
 
   @override
@@ -198,18 +251,36 @@ class LegacyWeighingSlipsDataSource implements WeighingSlipsDataSource {
     }
   }
 
+  static String? _cleanText(dynamic value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  static WeighingSlip mapLegacySlip(Map<String, dynamic> j) =>
+      _mapLegacySlip(j);
+
   static WeighingSlip _mapLegacySlip(Map<String, dynamic> j) {
     final order =
         j['wTransportOrder'] is Map ? j['wTransportOrder'] as Map : null;
-    final vessel = order?['vessel'] is Map
-        ? order!['vessel'] as Map
-        : (j['vessel'] is Map ? j['vessel'] as Map : null);
     final voyage =
         j['wVesselVoyage'] is Map ? j['wVesselVoyage'] as Map : null;
+    final orderVoyage = order?['wVesselVoyage'] is Map
+        ? order!['wVesselVoyage'] as Map
+        : null;
+    final vessel = order?['vessel'] is Map
+        ? order!['vessel'] as Map
+        : (voyage?['vessel'] is Map
+            ? voyage!['vessel'] as Map
+            : (j['vessel'] is Map
+                ? j['vessel'] as Map
+                : (orderVoyage?['vessel'] is Map
+                    ? orderVoyage!['vessel'] as Map
+                    : null)));
     final warehouse = j['warehouse'] is Map ? j['warehouse'] as Map : null;
-    final partner = j['ownerGood'] is Map
+    final ownerGood = j['ownerGood'] is Map
         ? j['ownerGood'] as Map
-        : (j['partner'] is Map ? j['partner'] as Map : null);
+        : (order?['partner'] is Map ? order!['partner'] as Map : null);
+    final partner = j['partner'] is Map ? j['partner'] as Map : null;
     final good = j['good'] is Map ? j['good'] as Map : null;
     final quality = j['goodQuality'] is Map ? j['goodQuality'] as Map : null;
     final weighing = j['wWeighing'] is Map ? j['wWeighing'] as Map : null;
@@ -218,29 +289,37 @@ class LegacyWeighingSlipsDataSource implements WeighingSlipsDataSource {
     return WeighingSlip(
       id: (j['id'] as num?)?.toInt() ?? 0,
       slipNumber: j['slip_number']?.toString() ?? '#${j['id']}',
-      ro: j['ro']?.toString(),
-      bol: j['bol']?.toString(),
-      declarationNumber: order?['declaration_number']?.toString(),
-      orderCode: order?['order_code']?.toString(),
-      vesselName: vessel?['name']?.toString(),
-      voyageNo: voyage?['voyage_no']?.toString() ??
-          order?['vessel_voyage_num']?.toString(),
-      bargeName: barge?['name']?.toString(),
-      weighingStationName: weighing?['name']?.toString(),
-      carPlate: j['car_plate']?.toString(),
-      sealNumber: j['seal_number']?.toString(),
-      driverName: j['driver_name']?.toString(),
-      warehouseName: warehouse?['name']?.toString(),
-      partnerName: partner?['company_name']?.toString() ??
-          partner?['name']?.toString(),
-      goodName: good?['name']?.toString(),
-      goodQualityName: quality?['name']?.toString(),
-      direction:
-          int.tryParse(order?['good_direction']?.toString() ?? '') ?? 1,
+      ro: _cleanText(j['ro']),
+      bol: _cleanText(j['bol']),
+      declarationNumber: _cleanText(order?['declaration_number']),
+      orderCode: _cleanText(order?['order_code']),
+      vesselName: _cleanText(vessel?['name']),
+      voyageNo: _cleanText(voyage?['voyage_no']) ??
+          _cleanText(order?['vessel_voyage_num']),
+      bargeName: _cleanText(barge?['name']),
+      weighingStationName: _cleanText(weighing?['name']),
+      carPlate: _cleanText(j['car_plate']),
+      moocNo: _cleanText(j['mooc_no']),
+      sealNumber: _cleanText(j['seal_number']),
+      driverName: _cleanText(j['driver_name']),
+      warehouseName: _cleanText(warehouse?['name']),
+      ownerGoodName:
+          _cleanText(ownerGood?['company_name'] ?? ownerGood?['name']),
+      partnerName: _cleanText(partner?['company_name'] ?? partner?['name']),
+      goodName: _cleanText(good?['name']),
+      goodQualityName: _cleanText(quality?['name']),
+      direction: int.tryParse(
+            j['good_direction']?.toString() ??
+                order?['good_direction']?.toString() ??
+                '',
+          ) ??
+          1,
       inputMode: _parseLegacyInputMode(j['input_mode']),
       dateIn: VosaFormatters.tryParseDate(j['date_in']),
       dateOut: VosaFormatters.tryParseDate(j['date_out']),
       weighingDate: VosaFormatters.tryParseDate(j['weighing_date']),
+      inWeightKg: _toDouble(j['in_weight']),
+      outWeightKg: _toDouble(j['out_weight']),
       grossWeightKg: _toDouble(j['grossweight']),
       tareWeightKg: _toDouble(j['tareweight']),
       packagingNum: _toDouble(j['packaging_num']),
@@ -260,129 +339,8 @@ class LegacyWeighingSlipsDataSource implements WeighingSlipsDataSource {
   }
 }
 
-class SpecWeighingSlipsDataSource implements WeighingSlipsDataSource {
-  SpecWeighingSlipsDataSource(this._dio);
-
-  final Dio _dio;
-
-  @override
-  Future<WeighingSlipsPageResult> fetchSlips({
-    required int page,
-    int limit = AppEnv.defaultPageSize,
-    required WeighingSlipFilter filter,
-  }) async {
-    try {
-      final res = await _dio.get<dynamic>(
-        '/reports/weighing-slips',
-        queryParameters: {
-          'page': page,
-          'limit': limit,
-          if (filter.slipNumber.trim().isNotEmpty)
-            'slip_number': filter.slipNumber.trim(),
-          if (filter.planId != null) 'plan_id': filter.planId,
-          if (filter.warehouseId != null) 'warehouse_id': filter.warehouseId,
-          if (filter.goodId != null) 'good_id': filter.goodId,
-          if (filter.partnerId != null) 'partner_id': filter.partnerId,
-          if (filter.direction != null) 'direction': filter.direction,
-          if (filter.inputMode != null) 'input_mode': filter.inputMode,
-          'from': VosaFormatters.formatApiDate(filter.startDate),
-          'to': VosaFormatters.formatApiDate(filter.endDate),
-        },
-      );
-      final parsed = ApiEnvelopeParser.parse<Map<String, dynamic>>(
-        res.data,
-        (payload) => payload is Map
-            ? Map<String, dynamic>.from(payload)
-            : {'items': payload},
-        currentPage: page,
-        limit: limit,
-      );
-      final rawItems = parsed.data['items'] is List
-          ? parsed.data['items'] as List
-          : const [];
-      final items = rawItems
-          .whereType<Map>()
-          .map((m) => _mapSpecSlip(Map<String, dynamic>.from(m)))
-          .toList();
-      final summary =
-          parsed.data['summary'] is Map ? parsed.data['summary'] as Map : null;
-
-      return WeighingSlipsPageResult(
-        items: items,
-        page: parsed.meta?.page ?? page,
-        totalItems: parsed.meta?.totalItems ?? items.length,
-        totalPages: parsed.meta?.totalPages ?? 1,
-        totalNetWeightKg: _toDouble(summary?['total_net_weight_kg']),
-        totalDifferenceKg: _toDouble(summary?['total_difference_kg']),
-      );
-    } catch (e) {
-      throw mapDioError(e);
-    }
-  }
-
-  @override
-  Future<WeighingSlip> fetchSlipDetail(int id) async {
-    try {
-      final res = await _dio.get<dynamic>('/reports/weighing-slips/$id');
-      return ApiEnvelopeParser.parse<WeighingSlip>(
-        res.data,
-        (payload) => _mapSpecSlip(Map<String, dynamic>.from(payload as Map)),
-      ).data;
-    } catch (e) {
-      throw mapDioError(e);
-    }
-  }
-
-  static WeighingSlip _mapSpecSlip(Map<String, dynamic> j) {
-    return WeighingSlip(
-      id: (j['id'] as num?)?.toInt() ?? 0,
-      slipNumber: j['slip_number']?.toString() ?? '',
-      ro: j['ro']?.toString(),
-      bol: j['bol']?.toString(),
-      declarationNumber: j['declaration_number']?.toString(),
-      orderCode: j['order_code']?.toString(),
-      vesselName: j['vessel_name']?.toString(),
-      voyageNo: j['voyage_no']?.toString(),
-      bargeName: j['barge_name']?.toString(),
-      weighingStationName: j['weighing_station']?.toString(),
-      carPlate: j['car_plate']?.toString(),
-      sealNumber: j['seal_number']?.toString(),
-      driverName: j['driver_name']?.toString(),
-      warehouseName: j['warehouse_name']?.toString(),
-      partnerName: j['partner_name']?.toString(),
-      goodName: j['good_name']?.toString(),
-      goodQualityName: j['quality_name']?.toString(),
-      direction: j['direction']?.toString().toUpperCase() == 'EXPORT' ? 2 : 1,
-      inputMode: j['input_mode']?.toString().toUpperCase() == 'MANUAL' ? 2 : 1,
-      dateIn: VosaFormatters.tryParseDate(j['date_in']),
-      dateOut: VosaFormatters.tryParseDate(j['date_out']),
-      weighingDate: VosaFormatters.tryParseDate(j['weighing_date']),
-      grossWeightKg: _toDouble(j['gross_weight_kg']),
-      tareWeightKg: _toDouble(j['tare_weight_kg']),
-      packagingNum: _toDouble(j['packaging_num']),
-      packagingUnitWeightKg: _toDouble(j['packaging_unit_weight_kg']),
-      netWeightKg: _toDouble(j['net_weight_kg']),
-      deliveredKg: _toDouble(j['delivered_kg']),
-      serverTotalWeightKg:
-          j['total_weight_kg'] != null ? _toDouble(j['total_weight_kg']) : null,
-      serverPackagingTareKg: j['packaging_tare_kg'] != null
-          ? _toDouble(j['packaging_tare_kg'])
-          : null,
-      serverDifferenceKg:
-          j['difference_kg'] != null ? _toDouble(j['difference_kg']) : null,
-    );
-  }
-
-  static double _toDouble(dynamic v) =>
-      v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0.0;
-}
-
 final weighingSlipsDataSourceProvider = Provider<WeighingSlipsDataSource>((ref) {
   final dio = ref.watch(dioProvider);
-  return switch (AppEnv.apiMode) {
-    ApiMode.mock => MockWeighingSlipsDataSource(),
-    ApiMode.legacy => LegacyWeighingSlipsDataSource(dio),
-    ApiMode.spec => SpecWeighingSlipsDataSource(dio),
-  };
+  return LegacyWeighingSlipsDataSource(dio);
 });
 

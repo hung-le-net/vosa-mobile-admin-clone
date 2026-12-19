@@ -10,6 +10,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/badges.dart';
 import '../../../../core/widgets/status_views.dart';
+import '../../../../core/widgets/vosa_modal.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/users_datasource.dart';
 import '../../domain/user_models.dart';
@@ -144,21 +145,22 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
                 label: Text(strings.resetPasswordBtn),
               ),
               const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: (_processing || isSelf)
-                    ? null
-                    : () => _toggleLock(user),
-                icon: Icon(
-                  user.isActive
-                      ? Icons.lock_outline
-                      : Icons.lock_open_outlined,
+                OutlinedButton.icon(
+                  key: const ValueKey('user_toggle_lock_button'),
+                  onPressed: (_processing || isSelf)
+                      ? null
+                      : () => _toggleLock(user),
+                  icon: Icon(
+                    user.isActive
+                        ? Icons.lock_outline
+                        : Icons.lock_open_outlined,
+                  ),
+                  label: Text(
+                    user.isActive
+                        ? strings.lockAccountBtn
+                        : strings.unlockAccountBtn,
+                  ),
                 ),
-                label: Text(
-                  user.isActive
-                      ? strings.lockAccountBtn
-                      : strings.unlockAccountBtn,
-                ),
-              ),
               const SizedBox(height: 10),
               if (!isSelf)
                 OutlinedButton.icon(
@@ -191,16 +193,56 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
   }
 
   Future<void> _toggleLock(ManagedUser user) async {
+    final strings = AppStrings.of(ref.read(appSettingsProvider).language);
+    final isLocking = user.isActive;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          isLocking
+              ? strings.confirmLockAccountTitle(user.username)
+              : strings.confirmUnlockAccountTitle(user.username),
+        ),
+        content: Text(
+          isLocking
+              ? strings.confirmLockAccountMessage
+              : strings.confirmUnlockAccountMessage,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(strings.cancelButton),
+          ),
+          FilledButton(
+            style: isLocking
+                ? FilledButton.styleFrom(backgroundColor: VosaColors.danger)
+                : null,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              isLocking ? strings.lockAccountBtn : strings.unlockAccountBtn,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() => _processing = true);
     try {
-      await ref.read(usersListProvider.notifier).toggleStatus(user);
+      final updated =
+          await ref.read(usersListProvider.notifier).toggleStatus(user);
+      if (updated.isActive == user.isActive) {
+        throw ApiException(
+          message: strings.lockStatusNotAppliedMsg,
+          type: ApiErrorType.server,
+        );
+      }
       ref.invalidate(userDetailProvider(widget.userId));
       if (!mounted) return;
-      final strings = AppStrings.of(ref.read(appSettingsProvider).language);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            user.isActive
+            isLocking
                 ? (strings.isVi
                     ? 'Đã khóa tài khoản ${user.username}. Phiên hiện hành đã bị thu hồi.'
                     : 'Account ${user.username} locked. Active sessions revoked.')
@@ -215,6 +257,11 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message)),
       );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings.lockStatusNotAppliedMsg)),
+      );
     } finally {
       if (mounted) setState(() => _processing = false);
     }
@@ -226,15 +273,14 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
     final pwdCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
 
-    final result = await showModalBottomSheet<bool>(
+    final result = await showVosaModalSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      builder: (ctx) => Padding(
+      builder: (ctx) => SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           16,
-          20,
           16,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
+          16,
+          MediaQuery.of(ctx).viewInsets.bottom + 16,
         ),
         child: Form(
           key: formKey,
@@ -253,7 +299,11 @@ class _UserDetailScreenState extends ConsumerState<UserDetailScreen> {
               TextFormField(
                 controller: pwdCtrl,
                 obscureText: true,
-                decoration: InputDecoration(labelText: strings.newPasswordLabel),
+                decoration: InputDecoration(
+                  labelText: strings.newPasswordLabel,
+                  helperText: strings.changePasswordSubtitle,
+                  helperMaxLines: 2,
+                ),
                 validator: (v) => VosaValidators.strongPassword(v, strings),
               ),
               const SizedBox(height: 12),

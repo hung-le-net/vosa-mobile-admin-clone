@@ -18,6 +18,14 @@ abstract class SecureStorageService {
   Future<void> writeLastLoginAt(DateTime dt);
   Future<String?> readLastUsername();
   Future<void> writeLastUsername(String username);
+  Future<bool> readRememberMe();
+  Future<void> setRememberMe(bool remember);
+  Future<({String username, String password})?> readBiometricCredentials();
+  Future<void> writeBiometricCredentials({
+    required String username,
+    required String password,
+  });
+  Future<void> clearBiometricCredentials();
   Future<void> clearSessionTokens();
 }
 
@@ -32,7 +40,7 @@ class KeystoreSecureStorageService implements SecureStorageService {
             );
 
   final FlutterSecureStorage _storage;
-  final Map<String, String> _fallbackCache = {};
+  final Map<String, String?> _memoryCache = {};
 
   static const _kAccessToken = 'vosa_access_token';
   static const _kRefreshToken = 'vosa_refresh_token';
@@ -41,17 +49,25 @@ class KeystoreSecureStorageService implements SecureStorageService {
   static const _kBiometricEnabled = 'vosa_biometric_enabled';
   static const _kLastLoginAt = 'vosa_last_login_at';
   static const _kLastUsername = 'vosa_last_username';
+  static const _kRememberMe = 'vosa_remember_me';
+  static const _kBioUsername = 'vosa_bio_username';
+  static const _kBioPassword = 'vosa_bio_password';
 
   Future<String?> _safeRead(String key) async {
+    if (_memoryCache.containsKey(key)) {
+      return _memoryCache[key];
+    }
     try {
-      return await _storage.read(key: key);
+      final val = await _storage.read(key: key);
+      _memoryCache[key] = val;
+      return val;
     } catch (_) {
-      return _fallbackCache[key];
+      return _memoryCache[key];
     }
   }
 
   Future<void> _safeWrite(String key, String value) async {
-    _fallbackCache[key] = value;
+    _memoryCache[key] = value;
     try {
       await _storage.write(key: key, value: value);
     } catch (_) {
@@ -60,7 +76,7 @@ class KeystoreSecureStorageService implements SecureStorageService {
   }
 
   Future<void> _safeDelete(String key) async {
-    _fallbackCache.remove(key);
+    _memoryCache[key] = null;
     try {
       await _storage.delete(key: key);
     } catch (_) {}
@@ -130,6 +146,43 @@ class KeystoreSecureStorageService implements SecureStorageService {
       _safeWrite(_kLastUsername, username);
 
   @override
+  Future<bool> readRememberMe() async {
+    final val = await _safeRead(_kRememberMe);
+    return val == 'true';
+  }
+
+  @override
+  Future<void> setRememberMe(bool remember) =>
+      _safeWrite(_kRememberMe, remember.toString());
+
+  @override
+  Future<({String username, String password})?> readBiometricCredentials() async {
+    final u = await _safeRead(_kBioUsername);
+    final p = await _safeRead(_kBioPassword);
+    if (u == null || u.isEmpty || p == null || p.isEmpty) return null;
+    return (username: u, password: p);
+  }
+
+  @override
+  Future<void> writeBiometricCredentials({
+    required String username,
+    required String password,
+  }) async {
+    await Future.wait([
+      _safeWrite(_kBioUsername, username),
+      _safeWrite(_kBioPassword, password),
+    ]);
+  }
+
+  @override
+  Future<void> clearBiometricCredentials() async {
+    await Future.wait([
+      _safeDelete(_kBioUsername),
+      _safeDelete(_kBioPassword),
+    ]);
+  }
+
+  @override
   Future<void> clearSessionTokens() async {
     await Future.wait([
       _safeDelete(_kAccessToken),
@@ -192,6 +245,36 @@ class InMemorySecureStorageService implements SecureStorageService {
   @override
   Future<void> writeLastUsername(String username) async =>
       _map['last_username'] = username;
+
+  @override
+  Future<bool> readRememberMe() async => _map['remember_me'] == 'true';
+
+  @override
+  Future<void> setRememberMe(bool remember) async =>
+      _map['remember_me'] = remember.toString();
+
+  @override
+  Future<({String username, String password})?> readBiometricCredentials() async {
+    final u = _map['bio_username'];
+    final p = _map['bio_password'];
+    if (u == null || u.isEmpty || p == null || p.isEmpty) return null;
+    return (username: u, password: p);
+  }
+
+  @override
+  Future<void> writeBiometricCredentials({
+    required String username,
+    required String password,
+  }) async {
+    _map['bio_username'] = username;
+    _map['bio_password'] = password;
+  }
+
+  @override
+  Future<void> clearBiometricCredentials() async {
+    _map.remove('bio_username');
+    _map.remove('bio_password');
+  }
 
   @override
   Future<void> clearSessionTokens() async {

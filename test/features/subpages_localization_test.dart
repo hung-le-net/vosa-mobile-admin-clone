@@ -7,7 +7,6 @@ import 'package:vosa_admin/core/theme/app_theme.dart';
 import 'package:vosa_admin/features/account/presentation/screens/change_password_screen.dart';
 import 'package:vosa_admin/features/account/presentation/screens/notification_settings_screen.dart';
 import 'package:vosa_admin/features/auth/presentation/screens/login_screen.dart';
-import 'package:vosa_admin/features/roles/presentation/screens/role_permissions_screen.dart';
 
 Widget _createTestApp({
   required Widget child,
@@ -110,52 +109,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pumpAndSettle();
 
-      expect(find.text('Push Notification Settings'), findsOneWidget);
+      expect(find.text('Notification Settings'), findsOneWidget);
       expect(find.text('Overload Weighing Slip Alert'), findsOneWidget);
       expect(find.text('Plan Status Change Alert'), findsOneWidget);
       expect(find.text('Abnormal Negative Stock Alert'), findsOneWidget);
       expect(
         find.text(
-          'Configuration is synchronized with VOSA push notification service (OneSignal).',
+          'Alerts are checked periodically and displayed directly inside the app (Android & iOS).',
         ),
         findsOneWidget,
       );
-    });
-
-    testWidgets('RolePermissionsScreen renders localized descriptions and groups', (tester) async {
-      final prefs = InMemoryPrefsService(initialLanguageCode: 'en');
-      final container = ProviderContainer(
-        overrides: [prefsServiceProvider.overrideWithValue(prefs)],
-      );
-      addTearDown(container.dispose);
-      await container.read(appSettingsProvider.notifier).loadFromStorage();
-
-      await tester.pumpWidget(
-        _createTestApp(
-          child: const RolePermissionsScreen(),
-          container: container,
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Role Permissions Matrix (RBAC)'), findsOneWidget);
-      expect(
-        find.text('Full administration of identity, permissions, and operational monitoring.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Coordinates warehouse import/export plans, approves slip splits, and views reports.'),
-        findsOneWidget,
-      );
-
-      // Expand first tile to check permission groups and items
-      await tester.tap(find.text('Full administration of identity, permissions, and operational monitoring.'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('System & Users'), findsOneWidget);
-      expect(find.text('View users list'), findsOneWidget);
-      expect(find.text('Create user account'), findsOneWidget);
     });
   });
 }

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vosa_admin/core/config/app_env.dart';
 import 'package:vosa_admin/core/network/dio_client.dart';
 import 'package:vosa_admin/core/storage/secure_storage_service.dart';
 
@@ -26,7 +25,7 @@ void main() {
   group('ReadOnlyGuardInterceptor', () {
     test('blocks POST/PUT/PATCH/DELETE on /dashboard/* and /reports/* in spec mode', () async {
       final dio = Dio(BaseOptions(baseUrl: 'https://example.com'));
-      dio.interceptors.add(ReadOnlyGuardInterceptor(apiMode: ApiMode.spec));
+      dio.interceptors.add(const ReadOnlyGuardInterceptor());
       dio.httpClientAdapter = _FakeAdapter(
         (_) async => ResponseBody.fromString('{"success":true}', 200),
       );
@@ -65,7 +64,6 @@ void main() {
       final interceptor = HandshakeAndAuthInterceptor(
         storage: storage,
         dio: dio,
-        apiMode: ApiMode.legacy,
         onRefreshToken: () async {
           refreshCalls++;
           await Future<void>.delayed(const Duration(milliseconds: 40));

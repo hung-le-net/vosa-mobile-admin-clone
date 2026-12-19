@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/orientation_toggle_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 class BiometricLockScreen extends ConsumerStatefulWidget {
@@ -15,13 +20,22 @@ class BiometricLockScreen extends ConsumerStatefulWidget {
 }
 
 class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _passwordCtrl = TextEditingController();
   bool _showPasswordFallback = false;
   bool _obscure = true;
+  OrientationNotifier? _orientationNotifier;
 
   @override
   void initState() {
     super.initState();
+    _orientationNotifier = ref.read(orientationProvider.notifier);
+    unawaited(
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]),
+    );
     Future.microtask(() {
       final auth = ref.read(authProvider);
       if (auth.biometricEnabled && auth.biometricAvailable) {
@@ -34,6 +48,7 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
 
   @override
   void dispose() {
+    unawaited(_orientationNotifier?.applyPreferredOrientations());
     _passwordCtrl.dispose();
     super.dispose();
   }
@@ -114,38 +129,48 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
                           child: Text(strings.enterPasswordToUnlock),
                         )
                       else ...[
-                        TextField(
-                          controller: _passwordCtrl,
-                          obscureText: _obscure,
-                          decoration: InputDecoration(
-                            labelText: strings.passwordLabel,
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscure
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                              onPressed: () =>
-                                  setState(() => _obscure = !_obscure),
-                            ),
-                          ),
-                          onSubmitted: (_) => _unlockWithPassword(),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed:
-                              auth.isLoading ? null : _unlockWithPassword,
-                          child: auth.isLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
+                        Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextFormField(
+                                controller: _passwordCtrl,
+                                obscureText: _obscure,
+                                decoration: InputDecoration(
+                                  labelText: strings.passwordLabel,
+                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                    onPressed: () =>
+                                        setState(() => _obscure = !_obscure),
                                   ),
-                                )
-                              : Text(strings.confirmPasswordBtn),
+                                ),
+                                validator: (v) =>
+                                    VosaValidators.loginPassword(v, strings),
+                                onFieldSubmitted: (_) => _unlockWithPassword(),
+                              ),
+                              const SizedBox(height: 12),
+                              FilledButton(
+                                onPressed:
+                                    auth.isLoading ? null : _unlockWithPassword,
+                                child: auth.isLoading
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Text(strings.confirmPasswordBtn),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                       const SizedBox(height: 8),
@@ -169,7 +194,7 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
   }
 
   Future<void> _unlockWithPassword() async {
-    if (_passwordCtrl.text.isEmpty) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     await ref
         .read(authProvider.notifier)
         .unlockWithPassword(_passwordCtrl.text);

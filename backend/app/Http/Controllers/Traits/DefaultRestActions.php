@@ -96,6 +96,18 @@ trait DefaultRestActions
     }
 
     /**
+     * Optional aggregate summary attached to paginated search responses.
+     *
+     * @param array $payload
+     * @param bool $onlyTrashed
+     * @return array|null
+     */
+    protected function getSearchSummary(array $payload, bool $onlyTrashed = false): ?array
+    {
+        return null;
+    }
+
+    /**
      * Search list of categories
      * @param Request $request
      * @return Response
@@ -134,6 +146,9 @@ trait DefaultRestActions
         $response = $this->getResponseHandler();
         if (!is_null($paging))
             $response = $response->withTotalPages($paging->lastPage, $paging->total);
+        $summary = $this->getSearchSummary($payload, onlyTrashed: (bool) $onlyTrashed);
+        if (!is_null($summary))
+            $response = $response->withSummary($summary);
         return $response->send($result);
     }
 

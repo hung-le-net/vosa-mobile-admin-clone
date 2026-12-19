@@ -16,6 +16,8 @@ enum SlipInputMode {
 abstract class WeighingSlipFilter with _$WeighingSlipFilter {
   const factory WeighingSlipFilter({
     @Default('') String slipNumber,
+    @Default('') String carPlate,
+    @Default('') String referenceKeyword,
     int? planId,
     int? warehouseId,
     int? goodId,
@@ -51,9 +53,11 @@ abstract class WeighingSlip with _$WeighingSlip {
     String? bargeName,
     String? weighingStationName,
     String? carPlate,
+    String? moocNo,
     String? sealNumber,
     String? driverName,
     String? warehouseName,
+    String? ownerGoodName,
     String? partnerName,
     String? goodName,
     String? goodQualityName,
@@ -62,6 +66,8 @@ abstract class WeighingSlip with _$WeighingSlip {
     DateTime? dateIn,
     DateTime? dateOut,
     DateTime? weighingDate,
+    @Default(0) double inWeightKg,
+    @Default(0) double outWeightKg,
     @Default(0) double grossWeightKg,
     @Default(0) double tareWeightKg,
     @Default(0) double packagingNum,
@@ -76,22 +82,47 @@ abstract class WeighingSlip with _$WeighingSlip {
   bool get isImport => direction == 1;
   bool get isWeighed => inputMode == 1;
 
+  String get vesselBargeDisplay {
+    final vessel = vesselName?.trim() ?? '';
+    final barge = bargeName?.trim() ?? '';
+    if (vessel.isNotEmpty && barge.isNotEmpty) return '$vessel - $barge';
+    if (vessel.isNotEmpty) return vessel;
+    if (barge.isNotEmpty) return barge;
+    return '—';
+  }
+
+  String get vehicleDisplay {
+    final car = carPlate?.trim() ?? '';
+    final mooc = moocNo?.trim() ?? '';
+    if (car.isNotEmpty && mooc.isNotEmpty) return '$car / $mooc';
+    if (car.isNotEmpty) return car;
+    if (mooc.isNotEmpty) return mooc;
+    return '—';
+  }
+
   int? get handlingMinutes =>
       VosaFormatters.computeHandlingMinutes(dateIn, dateOut);
 
+  /// Tổng trọng lượng = [Cân bì + Hàng] - [Cân bì] (backend: `grossweight`).
   double get totalWeightKg =>
       serverTotalWeightKg ??
-      VosaFormatters.computeGrossFromTareAndLoaded(
-        loadedPlusTareKg: grossWeightKg,
-        tareKg: tareWeightKg,
-      );
+      (grossWeightKg != 0
+          ? grossWeightKg
+          : VosaFormatters.computeGrossFromTareAndLoaded(
+              loadedPlusTareKg: inWeightKg,
+              tareKg: outWeightKg,
+            ));
 
+  /// Trọng lượng bì bao bì = round([Số lượng kiện] * [Trọng lượng kiện])
+  /// (backend: `tareweight`).
   double get packagingTareKg =>
       serverPackagingTareKg ??
-      VosaFormatters.computePackagingTareKg(
-        packageCount: packagingNum,
-        packageUnitWeightKg: packagingUnitWeightKg,
-      );
+      (tareWeightKg != 0
+          ? tareWeightKg
+          : VosaFormatters.computePackagingTareKg(
+              packageCount: packagingNum,
+              packageUnitWeightKg: packagingUnitWeightKg,
+            ));
 
   double get differenceKg =>
       serverDifferenceKg ??
@@ -109,6 +140,7 @@ class WeighingSlipsPageResult {
     required this.totalPages,
     required this.totalNetWeightKg,
     required this.totalDifferenceKg,
+    this.hasAggregateTotals = false,
   });
 
   final List<WeighingSlip> items;
@@ -117,6 +149,9 @@ class WeighingSlipsPageResult {
   final int totalPages;
   final double totalNetWeightKg;
   final double totalDifferenceKg;
+
+  /// True when [totalNetWeightKg] and [totalDifferenceKg] reflect the entire filtered set.
+  final bool hasAggregateTotals;
 
   bool get hasMore => page < totalPages;
 }

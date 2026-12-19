@@ -15,8 +15,15 @@ final dashboardPeriodProvider =
   DashboardPeriodNotifier.new,
 );
 
-final dashboardDataProvider = FutureProvider<DashboardData>((ref) {
-  final period = ref.watch(dashboardPeriodProvider);
+/// Caches dashboard data independently per [DashboardPeriod] so switching
+/// between Today / Last 7 Days / This Month does not re-fetch or re-render
+/// the entire screen on repeat visits.
+final dashboardDataByPeriodProvider =
+    FutureProvider.family<DashboardData, DashboardPeriod>((ref, period) {
   return ref.watch(dashboardDataSourceProvider).fetchDashboard(period);
 });
 
+final dashboardDataProvider = Provider<AsyncValue<DashboardData>>((ref) {
+  final period = ref.watch(dashboardPeriodProvider);
+  return ref.watch(dashboardDataByPeriodProvider(period));
+});

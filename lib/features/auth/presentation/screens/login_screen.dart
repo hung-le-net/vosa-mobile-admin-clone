@@ -1,12 +1,15 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/config/app_env.dart';
+// import '../../../../core/config/app_env.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/orientation_toggle_button.dart';
 import '../../domain/auth_models.dart';
 import '../providers/auth_provider.dart';
 
@@ -25,9 +28,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
   bool _prefilledLastUser = false;
+  bool _rememberMe = false;
+  bool _enableBiometric = false;
+  bool _syncedAuthPrefs = false;
+  OrientationNotifier? _orientationNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _orientationNotifier = ref.read(orientationProvider.notifier);
+    unawaited(
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]),
+    );
+  }
 
   @override
   void dispose() {
+    unawaited(_orientationNotifier?.applyPreferredOrientations());
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
@@ -39,40 +59,78 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await ref.read(authProvider.notifier).login(
           username: _usernameCtrl.text.trim(),
           password: _passwordCtrl.text,
+          rememberMe: _rememberMe,
+          enableBiometric: _enableBiometric,
         );
   }
 
-  Future<void> _openServerConfigDialog(AppStrings strings) async {
-    final settings = ref.read(appSettingsProvider);
-    final savedUrl = await showDialog<String?>(
-      context: context,
-      builder: (_) => _ServerConfigDialog(
-        initialUrl: settings.effectiveBaseUrl,
-        strings: strings,
-        onReset: () async {
-          await ref.read(appSettingsProvider.notifier).setCustomBaseUrl(null);
-          return AppEnv.baseUrl;
-        },
-        onSave: (url) async {
-          await ref.read(appSettingsProvider.notifier).setCustomBaseUrl(url);
-          return ref.read(appSettingsProvider).effectiveBaseUrl;
-        },
-      ),
-    );
+  Future<void> _handleBiometricLogin(
+    AuthSessionState auth,
+    AppStrings strings,
+  ) async {
+    FocusScope.of(context).unfocus();
+    if (auth.hasBiometricCredentials) {
+      await ref
+          .read(authProvider.notifier)
+          .loginWithBiometric(rememberMe: _rememberMe);
+      return;
+    }
 
-    if (savedUrl != null && mounted) {
-      ref.read(authProvider.notifier).clearError();
+    if (_usernameCtrl.text.trim().isNotEmpty && _passwordCtrl.text.isNotEmpty) {
+      if (!(_formKey.currentState?.validate() ?? false)) return;
+      await ref.read(authProvider.notifier).login(
+            username: _usernameCtrl.text.trim(),
+            password: _passwordCtrl.text,
+            rememberMe: _rememberMe,
+            enableBiometric: true,
+          );
+      return;
+    }
+
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.serverConfigSavedMsg(savedUrl))),
+        SnackBar(content: Text(strings.biometricSetupPromptMsg)),
       );
     }
   }
+
+  // Future<void> _openServerConfigDialog(AppStrings strings) async {
+  //   final settings = ref.read(appSettingsProvider);
+  //   final savedUrl = await showDialog<String?>(
+  //     context: context,
+  //     builder: (_) => _ServerConfigDialog(
+  //       initialUrl: settings.effectiveBaseUrl,
+  //       strings: strings,
+  //       onReset: () async {
+  //         await ref.read(appSettingsProvider.notifier).setCustomBaseUrl(null);
+  //         return AppEnv.baseUrl;
+  //       },
+  //       onSave: (url) async {
+  //         await ref.read(appSettingsProvider.notifier).setCustomBaseUrl(url);
+  //         return ref.read(appSettingsProvider).effectiveBaseUrl;
+  //       },
+  //     ),
+  //   );
+
+  //   if (savedUrl != null && mounted) {
+  //     ref.read(authProvider.notifier).clearError();
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       SnackBar(content: Text(strings.serverConfigSavedMsg(savedUrl))),
+  //     );
+  //   }
+  // }
 
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     final settings = ref.watch(appSettingsProvider);
     final strings = AppStrings.of(settings.language);
+
+    if (!_syncedAuthPrefs && auth.status != AuthStatus.initializing) {
+      _rememberMe = auth.rememberMe;
+      _enableBiometric = auth.biometricEnabled;
+      _syncedAuthPrefs = true;
+    }
 
     if (!_prefilledLastUser &&
         auth.lastUsername != null &&
@@ -81,244 +139,196 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _prefilledLastUser = true;
     }
 
-    return Scaffold(
-      backgroundColor: VosaColors.surface,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [VosaColors.navyDark, VosaColors.navy],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final logoWidget = Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxHeight: 120,
+          maxWidth: 320,
+        ),
+        child: Image.asset(
+          'app-logo.png',
+          fit: BoxFit.contain,
+        ),
+      ),
+    );
+
+    final loginCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                strings.loginCardTitle,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: isDark
+                      ? VosaColors.darkTextPrimary
+                      : VosaColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                strings.loginCardSubtitle,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark
+                      ? VosaColors.darkTextSecondary
+                      : VosaColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (auth.errorMessage != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: VosaColors.dangerSoft,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: VosaColors.danger.withValues(alpha: 0.4),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.anchor_rounded,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'VOSA QUẢNG NINH',
-                                    style: TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.9,
-                                    ),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Mobile Admin',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (kDebugMode || AppEnv.apiMode == ApiMode.mock) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  AppEnv.apiMode.name.toUpperCase(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            InkWell(
-                              key: const ValueKey('login_lang_toggle'),
-                              onTap: () {
-                                final next = settings.language == AppLanguage.vi
-                                    ? AppLanguage.en
-                                    : AppLanguage.vi;
-                                ref
-                                    .read(appSettingsProvider.notifier)
-                                    .setLanguage(next);
-                              },
-                              borderRadius: BorderRadius.circular(8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.language,
-                                      color: Colors.white,
-                                      size: 13,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      settings.language == AppLanguage.vi
-                                          ? 'VI'
-                                          : 'EN',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          strings.loginHeaderSubtitle,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        color: VosaColors.danger,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          auth.errorMessage!,
                           style: const TextStyle(
-                            color: Colors.white70,
+                            color: VosaColors.danger,
                             fontSize: 13,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 20),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              strings.loginCardTitle,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                color: VosaColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              strings.loginCardSubtitle,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: VosaColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            if (auth.errorMessage != null) ...[
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: VosaColors.dangerSoft,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: VosaColors.danger.withValues(alpha: 0.4),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.error_outline,
-                                      color: VosaColors.danger,
-                                      size: 20,
+                ),
+                const SizedBox(height: 14),
+              ],
+              TextFormField(
+                key: const ValueKey('login_username'),
+                controller: _usernameCtrl,
+                textInputAction: TextInputAction.next,
+                autocorrect: false,
+                onChanged: (_) => ref.read(authProvider.notifier).clearError(),
+                decoration: InputDecoration(
+                  labelText: strings.usernameLabel,
+                  prefixIcon: const Icon(Icons.person_outline),
+                ),
+                validator: (v) =>
+                    VosaValidators.requiredField(v, strings.usernameLabel, strings),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                key: const ValueKey('login_password'),
+                controller: _passwordCtrl,
+                obscureText: _obscure,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                onChanged: (_) => ref.read(authProvider.notifier).clearError(),
+                decoration: InputDecoration(
+                  labelText: strings.passwordLabel,
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+                validator: (v) => VosaValidators.loginPassword(v, strings),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: auth.isLoading
+                    ? null
+                    : () => setState(
+                          () => _rememberMe = !_rememberMe,
+                        ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        height: 36,
+                                      width: 36,
+                                      child: Checkbox(
+                                        key: const ValueKey('login_remember_me'),
+                                        value: _rememberMe,
+                                        onChanged: auth.isLoading
+                                            ? null
+                                            : (v) => setState(
+                                                  () => _rememberMe = v ?? false,
+                                                ),
+                                      ),
                                     ),
-                                    const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        auth.errorMessage!,
-                                        style: const TextStyle(
-                                          color: VosaColors.danger,
-                                          fontSize: 13,
-                                        ),
+                                        strings.rememberMeLabel,
+                                        style: const TextStyle(fontSize: 13.5),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 14),
-                            ],
-                            TextFormField(
-                              key: const ValueKey('login_username'),
-                              controller: _usernameCtrl,
-                              textInputAction: TextInputAction.next,
-                              autocorrect: false,
-                              onChanged: (_) =>
-                                  ref.read(authProvider.notifier).clearError(),
-                              decoration: InputDecoration(
-                                labelText: strings.usernameLabel,
-                                prefixIcon: const Icon(Icons.person_outline),
-                              ),
-                              validator: (v) =>
-                                  VosaValidators.requiredField(v, strings.usernameLabel, strings),
                             ),
-                            const SizedBox(height: 14),
-                            TextFormField(
-                              key: const ValueKey('login_password'),
-                              controller: _passwordCtrl,
-                              obscureText: _obscure,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _submit(),
-                              onChanged: (_) =>
-                                  ref.read(authProvider.notifier).clearError(),
-                              decoration: InputDecoration(
-                                labelText: strings.passwordLabel,
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscure
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
+                            if (auth.biometricAvailable &&
+                                !auth.hasBiometricCredentials)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: auth.isLoading
+                                    ? null
+                                    : () => setState(
+                                          () => _enableBiometric =
+                                              !_enableBiometric,
+                                        ),
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 2),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        height: 36,
+                                        width: 36,
+                                        child: Checkbox(
+                                          key: const ValueKey(
+                                            'login_enable_biometric',
+                                          ),
+                                          value: _enableBiometric,
+                                          onChanged: auth.isLoading
+                                              ? null
+                                              : (v) => setState(
+                                                    () => _enableBiometric =
+                                                        v ?? false,
+                                                  ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          strings.enableBiometricLoginLabel,
+                                          style:
+                                              const TextStyle(fontSize: 13.5),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  onPressed: () =>
-                                      setState(() => _obscure = !_obscure),
                                 ),
                               ),
-                              validator: (v) => VosaValidators.loginPassword(v, strings),
-                            ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 14),
                             FilledButton(
                               key: const ValueKey('login_submit'),
                               onPressed: auth.isLoading ? null : _submit,
@@ -333,83 +343,172 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     )
                                   : Text(strings.loginButton),
                             ),
-                            if (auth.biometricEnabled &&
-                                auth.biometricAvailable &&
-                                auth.status == AuthStatus.locked) ...[
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                onPressed: () => ref
-                                    .read(authProvider.notifier)
-                                    .unlockWithBiometric(),
-                                icon: const Icon(Icons.fingerprint),
-                                label: Text(strings.unlockWithBiometricBtn),
-                              ),
-                            ],
-                            if (AppEnv.apiMode == ApiMode.mock) ...[
-                              const SizedBox(height: 14),
-                              const Divider(height: 1),
+                            if (auth.biometricAvailable) ...[
                               const SizedBox(height: 10),
-                              Text(
-                                strings.demoMockHint,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: VosaColors.textMuted,
-                                ),
+                              OutlinedButton.icon(
+                                key: const ValueKey('login_biometric_btn'),
+                                onPressed: auth.isLoading
+                                    ? null
+                                    : () => _handleBiometricLogin(
+                                          auth,
+                                          strings,
+                                        ),
+                                icon: const Icon(Icons.fingerprint),
+                                label: Text(strings.loginWithBiometricBtn),
                               ),
                             ],
-                            if (widget.forceShowServerConfig ??
-                                AppEnv.apiMode != ApiMode.mock) ...[
-                              const SizedBox(height: 14),
-                              const Divider(height: 1),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.dns_outlined,
-                                    size: 16,
-                                    color: VosaColors.textMuted,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      settings.effectiveBaseUrl,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        color: VosaColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                  TextButton.icon(
-                                    key: const ValueKey('login_server_config_btn'),
-                                    onPressed: () =>
-                                        _openServerConfigDialog(strings),
-                                    icon: const Icon(Icons.edit_outlined, size: 15),
-                                    label: Text(
-                                      strings.serverConfigBtn,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    style: TextButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
+                            // if (widget.forceShowServerConfig ?? true) ...[
+                            //   const SizedBox(height: 14),
+                            //   const Divider(height: 1),
+                            //   const SizedBox(height: 8),
+                            //   Row(
+                            //     children: [
+                            //       const Icon(
+                            //         Icons.dns_outlined,
+                            //         size: 16,
+                            //         color: VosaColors.textMuted,
+                            //       ),
+                            //       const SizedBox(width: 6),
+                            //       Expanded(
+                            //         child: Text(
+                            //           settings.effectiveBaseUrl,
+                            //           maxLines: 1,
+                            //           overflow: TextOverflow.ellipsis,
+                            //           style: const TextStyle(
+                            //             fontSize: 11.5,
+                            //             color: VosaColors.textSecondary,
+                            //           ),
+                            //         ),
+                            //       ),
+                            //       TextButton.icon(
+                            //         key: const ValueKey('login_server_config_btn'),
+                            //         onPressed: () =>
+                            //             _openServerConfigDialog(strings),
+                            //         icon: const Icon(Icons.edit_outlined, size: 15),
+                            //         label: Text(
+                            //           strings.serverConfigBtn,
+                            //           style: const TextStyle(fontSize: 12),
+                            //         ),
+                            //         style: TextButton.styleFrom(
+                            //           visualDensity: VisualDensity.compact,
+                            //           padding: const EdgeInsets.symmetric(
+                            //             horizontal: 8,
+                            //           ),
+                            //         ),
+                            //       ),
+                            //     ],
+                            //   ),
+                            // ],
+          ],
+        ),
+      ),
+    ),
+    );
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 56, 20, 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(child: logoWidget),
+                      const SizedBox(height: 16),
+                      loginCard,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              right: 16,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    key: const ValueKey('login_dark_mode_toggle'),
+                    onTap: () => ref
+                        .read(appSettingsProvider.notifier)
+                        .setDarkMode(!settings.isDarkMode),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: (settings.isDarkMode
+                                ? VosaColors.darkAccent
+                                : VosaColors.navy)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        settings.isDarkMode
+                            ? Icons.light_mode_rounded
+                            : Icons.dark_mode_rounded,
+                        color: settings.isDarkMode
+                            ? VosaColors.darkAccent
+                            : VosaColors.navy,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    key: const ValueKey('login_lang_toggle'),
+                    onTap: () {
+                      final next = settings.language == AppLanguage.vi
+                          ? AppLanguage.en
+                          : AppLanguage.vi;
+                      ref.read(appSettingsProvider.notifier).setLanguage(next);
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (settings.isDarkMode
+                                ? VosaColors.darkAccent
+                                : VosaColors.navy)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.language,
+                            color: settings.isDarkMode
+                                ? VosaColors.darkAccent
+                                : VosaColors.navy,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            settings.language == AppLanguage.vi ? 'VI' : 'EN',
+                            style: TextStyle(
+                              color: settings.isDarkMode
+                                  ? VosaColors.darkAccent
+                                  : VosaColors.navy,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -435,10 +534,10 @@ class _ServerConfigDialog extends StatefulWidget {
 
 class _ServerConfigDialogState extends State<_ServerConfigDialog> {
   static const _presets = <(String, String)>[
+    ('Production', 'https://backend.vosa.theappnow.net/api'),
     ('Localhost', 'http://localhost:8000/api'),
     ('Android Emulator', 'http://10.0.2.2:8000/api'),
     ('LAN Wi-Fi', 'http://192.168.1.100:8000/api'),
-    ('Production', 'https://api.vosa-qn.vn/api'),
   ];
 
   late final TextEditingController _controller = TextEditingController(

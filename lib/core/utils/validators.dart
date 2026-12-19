@@ -57,10 +57,10 @@ class VosaValidators {
     if (value == null || value.isEmpty) {
       return isEn ? 'Please enter password' : 'Vui lòng nhập mật khẩu';
     }
-    if (value.length < 6) {
+    if (value.length < 8) {
       return isEn
-          ? 'Password must be at least 6 characters'
-          : 'Mật khẩu tối thiểu 6 ký tự';
+          ? 'Password must be at least 8 characters'
+          : 'Mật khẩu tối thiểu 8 ký tự';
     }
     return null;
   }
@@ -68,12 +68,12 @@ class VosaValidators {
   static String? strongPassword(String? value, [AppStrings? strings]) {
     final isEn = strings != null && !strings.isVi;
     if (value == null || value.isEmpty) {
-      return isEn ? 'Please enter new password' : 'Vui lòng nhập mật khẩu mới';
+      return isEn ? 'Please enter password' : 'Vui lòng nhập mật khẩu';
     }
     if (value.length < 8) {
       return isEn
-          ? 'New password must be at least 8 characters'
-          : 'Mật khẩu mới tối thiểu 8 ký tự';
+          ? 'Password must be at least 8 characters'
+          : 'Mật khẩu tối thiểu 8 ký tự';
     }
     if (!_upperRegex.hasMatch(value)) {
       return isEn

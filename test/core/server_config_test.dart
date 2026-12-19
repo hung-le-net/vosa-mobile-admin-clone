@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vosa_admin/core/config/app_env.dart';
 import 'package:vosa_admin/core/network/dio_client.dart';
-import 'package:vosa_admin/core/notifications/push_notification_service.dart';
 import 'package:vosa_admin/core/security/biometric_service.dart';
 import 'package:vosa_admin/core/settings/app_settings_provider.dart';
 import 'package:vosa_admin/core/storage/prefs_service.dart';
@@ -131,7 +130,6 @@ void main() {
         HandshakeAndAuthInterceptor(
           storage: InMemorySecureStorageService(),
           dio: dio,
-          apiMode: ApiMode.legacy,
           readCustomBaseUrl: () async => 'http://192.168.100.107:8000/api/',
         ),
       );
@@ -152,12 +150,9 @@ void main() {
           biometricServiceProvider.overrideWithValue(
             FakeBiometricService(supported: false),
           ),
-          pushNotificationServiceProvider.overrideWithValue(
-            NoopPushNotificationService(),
-          ),
         ],
         child: const MaterialApp(
-          home: LoginScreen(forceShowServerConfig: true),
+          home: LoginScreen(forceShowServerConfig: false),
         ),
       );
     }
